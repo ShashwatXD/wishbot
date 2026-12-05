@@ -1,4 +1,4 @@
-import { WORKING_REV, type Version } from '../api/client.js';
+import { WORKING_REV, type ChatEntry, type Version } from '../api/client.js';
 import { dom, element, replay, textButton } from '../ui/dom.js';
 import { dot, skillName } from '../composer/skills.js';
 import { icon } from '../ui/icons.js';
@@ -53,6 +53,14 @@ function turn(v: Version, isLatest: boolean, state: ViewState, actions: Actions)
   return v.prompt ? [element('div', 'bubble', v.prompt), reply] : [reply];
 }
 
+function chatTurn(e: ChatEntry, state: ViewState): Node[] {
+  const failed = e.kind === 'error';
+  const name = failed ? 'Wishbot' : skillName(state, e.skill);
+  const meta = failed ? 'Nothing was saved' : e.kind === 'answer' ? `Answered · ${when(e.at)}` : when(e.at);
+  const text = element('div', failed ? 'reply-text error' : 'reply-text', e.text);
+  return [element('div', 'bubble', e.prompt), element('div', 'reply', text, byline(failed ? undefined : e.skill, name, meta))];
+}
+
 function liveTurn(run: LiveRun): Node[] {
   const reply = element('div', 'reply', liveCard(run));
   if (run.error) reply.append(element('div', 'reply-text error', run.error), byline(undefined, 'Wishbot', 'Nothing was saved'));
@@ -64,7 +72,7 @@ function emptyState(state: ViewState, actions: Actions): HTMLDivElement {
     const pick = element('button', 'primary', 'Choose folder');
     pick.type = 'button';
     pick.onclick = actions.pick;
-    return element('div', 'empty', element('h2', '', 'Build an internal tool in a sentence'), element('div', '', 'Choose a folder to keep your apps in.'), pick);
+    return element('div', 'empty', element('h2', '', 'Build an internal tool in a sentence'), element('div', '', 'Choose a folder to keep your projects in.'), pick);
   }
   const examples = EXAMPLES.map((text) => {
     const chip = element('button', 'example', text);
@@ -72,7 +80,7 @@ function emptyState(state: ViewState, actions: Actions): HTMLDivElement {
     chip.onclick = () => actions.usePrompt(text);
     return chip;
   });
-  return element('div', 'empty', element('h2', '', 'What should we build?'), element('div', '', 'Describe a tool, or start from an example.'), element('div', 'examples', ...examples));
+  return element('div', 'empty', element('h2', '', 'What should we build?'), element('div', '', 'Describe a tool or ask a question. A new project starts from your first message.'), element('div', 'examples', ...examples));
 }
 
 type Entrance = 'enter' | 'settled' | null;
@@ -83,8 +91,30 @@ function keyed(key: string, nodes: Node[], entrance: Entrance): Node[] {
   return nodes;
 }
 
+interface Timed {
+  at: string;
+  key: string;
+  nodes: () => Node[];
+}
+
+function timeline(state: ViewState, actions: Actions): Timed[] {
+  const chat = state.project?.chat ?? [];
+  const versions = state.app?.versions ?? [];
+  const latest = versions[0]?.id;
+  const byId = new Map(versions.map((v) => [v.id, v]));
+  const linked = new Set(chat.map((e) => e.versionId));
+  const fromChat = chat.map((e): Timed => {
+    const v = e.versionId ? byId.get(e.versionId) : undefined;
+    return { at: e.at, key: e.id, nodes: () => (v ? turn(v, v.id === latest, state, actions) : chatTurn(e, state)) };
+  });
+  const loose = versions
+    .filter((v) => !linked.has(v.id))
+    .map((v): Timed => ({ at: v.date, key: v.id, nodes: () => turn(v, v.id === latest, state, actions) }));
+  return [...fromChat, ...loose].sort((a, b) => a.at.localeCompare(b.at));
+}
+
 export function renderLog(state: ViewState, actions: Actions): void {
-  const dir = state.project?.dir ?? '';
+  const dir = state.project?.dir ?? ':new';
   const switched = dir !== seen.dir;
   const entrance: Entrance = switched ? null : seen.live && !state.run ? 'settled' : 'enter';
   if (switched) {
@@ -92,10 +122,9 @@ export function renderLog(state: ViewState, actions: Actions): void {
     seen.keys.clear();
     replay(dom.log, 'switch');
   }
-  const versions = [...(state.project?.versions ?? [])].reverse();
-  const items = versions.flatMap((v, i) => keyed(v.id, turn(v, i === versions.length - 1, state, actions), entrance));
+  const items = timeline(state, actions).flatMap((t) => keyed(t.key, t.nodes(), entrance));
   if (state.run) items.push(...keyed(`live:${state.run.started}`, liveTurn(state.run), 'enter'));
-  if (!items.length) items.push(...keyed(`empty:${!!state.workspace}`, [emptyState(state, actions)], 'enter'));
+  if (!items.length) items.push(...keyed(`empty:${!!state.workspace}:${!!state.project}`, [emptyState(state, actions)], 'enter'));
   seen.live = !!state.run;
   dom.log.replaceChildren(...items);
   dom.log.scrollTop = dom.log.scrollHeight;

@@ -31,7 +31,7 @@ export interface BuildStats {
   attempts: number;
 }
 
-export interface ProjectState {
+export interface AppState {
   dir: string;
   name: string;
   versions: Version[];
@@ -45,13 +45,37 @@ export interface AppSummary {
   updated: string;
 }
 
-export interface WorkspaceState {
+export interface ProjectSummary {
   dir: string;
-  isProject: boolean;
-  apps: AppSummary[];
+  name: string;
+  created: string;
+  updated: string;
+  app: AppSummary | null;
 }
 
-export type BuildTarget = { dir: string } | { parent: string };
+export interface WorkspaceState {
+  dir: string;
+  projects: ProjectSummary[];
+}
+
+export interface ChatEntry {
+  id: string;
+  at: string;
+  kind: 'build' | 'answer' | 'error';
+  prompt: string;
+  text: string;
+  skill: string;
+  versionId?: string;
+}
+
+export interface ProjectState {
+  dir: string;
+  name: string;
+  chat: ChatEntry[];
+  app: AppState | null;
+}
+
+export type BuildTarget = { project: string } | { workspace: string };
 
 export interface LlmTrace {
   id: string;
@@ -77,7 +101,9 @@ export interface TraceOverview {
 export type BuildEvent =
   | { type: 'status'; message: string }
   | { type: 'progress'; chars: number }
-  | { type: 'done'; dir: string; version: Version; changed: string[]; usage: { ms: number; outputTokens: number }; costUsd: number; attempts: number }
+  | { type: 'project'; dir: string; name: string }
+  | { type: 'done'; dir: string; title?: string; version: Version; changed: string[]; usage: { ms: number; outputTokens: number }; costUsd: number; attempts: number }
+  | { type: 'answer'; message: string; skill: string; costUsd: number }
   | { type: 'error'; message: string };
 
 async function post<T>(route: string, body: unknown): Promise<T> {
@@ -93,7 +119,7 @@ async function post<T>(route: string, body: unknown): Promise<T> {
 
 export const pickFolder = () => post<{ dir: string | null }>('/api/pick-folder', {});
 export const loadWorkspace = (dir: string) => post<WorkspaceState>('/api/workspace', { dir });
-export const openProject = (dir: string) => post<ProjectState>('/api/open', { dir });
+export const loadProject = (dir: string) => post<ProjectState>('/api/project', { dir });
 export interface SettingsSnapshot {
   model: string;
   fake: boolean;
@@ -107,7 +133,7 @@ export const removeKey = () => post<SettingsSnapshot>('/api/settings/key/remove'
 export const getSkills = () => post<Skill[]>('/api/skills', {});
 export const getTraces = () => post<TraceOverview>('/api/traces', {});
 export const openInEditor = (dir: string, file: string) => post<{ ok: true }>('/api/open-editor', { dir, file });
-export const restoreVersion = (dir: string, id: string) => post<ProjectState>('/api/restore', { dir, id });
+export const restoreVersion = (dir: string, id: string) => post<AppState>('/api/restore', { dir, id });
 
 export async function generate(target: BuildTarget, prompt: string, skill: string, onEvent: (e: BuildEvent) => void): Promise<void> {
   const res = await fetch('/api/generate', {

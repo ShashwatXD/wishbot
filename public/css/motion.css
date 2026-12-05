@@ -32,4 +32,5 @@
 #frame.loading-frame { opacity: 0; }
 
 @media (prefers-reduced-motion: reduce) {
+  .run::details-content { transition: none !important; }
 }

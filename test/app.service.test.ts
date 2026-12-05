@@ -7,32 +7,30 @@ import { loadConfig } from '../src/config.ts';
 import { ApplyError } from '../src/domain/errors.ts';
 import { safeRelPath } from '../src/infra/workspace.ts';
 import { slugify } from '../src/domain/naming.ts';
-import { ProjectService } from '../src/services/project/project.service.ts';
+import { AppService } from '../src/services/app/app.service.ts';
 
 const { rootDir } = loadConfig({});
-const projects = new ProjectService(rootDir);
+const projects = new AppService(rootDir);
 const page = (body: string) => `<!DOCTYPE html><html><body>${body}</body></html>`;
 
 const tmpWorkspace = () => fs.mkdtemp(path.join(os.tmpdir(), 'wishbot-test-'));
-const tmpProject = async () => projects.create(await tmpWorkspace(), 'test app');
+const tmpProject = async () => projects.createAt(path.join(await tmpWorkspace(), 'app'));
 
 test('slugify makes folder names', () => {
   assert.equal(slugify('Pricing Calculator (v2)!'), 'pricing-calculator-v2');
   assert.equal(slugify('???'), 'app');
 });
 
-test('create names folders uniquely and the workspace lists them', async () => {
+test('createAt makes an app at a fixed path, once', async () => {
   const parent = await tmpWorkspace();
-  const a = await projects.create(parent, 'Go-live Tracker');
-  const b = await projects.create(parent, 'Go-live Tracker');
-  assert.equal(path.basename(a), 'go-live-tracker');
-  assert.equal(path.basename(b), 'go-live-tracker-2');
+  const dir = await projects.createAt(path.join(parent, 'app'));
+  assert.equal(await projects.isApp(dir), true);
+  await assert.rejects(projects.createAt(dir), /already exists/);
   await fs.mkdir(path.join(parent, 'not-an-app'));
-  const ws = await projects.workspace(parent);
-  assert.equal(ws.isProject, false);
-  assert.deepEqual(ws.apps.map((x) => x.name).sort(), ['go-live-tracker', 'go-live-tracker-2']);
-  assert.equal((await projects.workspace(a)).isProject, true);
+  assert.equal(await projects.isApp(path.join(parent, 'not-an-app')), false);
   await assert.rejects(projects.open(path.join(parent, 'not-an-app')), /not a Wishbot app/);
+  await fs.writeFile(path.join(parent, 'chat.jsonl'), 'private');
+  await assert.rejects(projects.readFile(parent, 'work', 'chat.jsonl'), /Not a Wishbot app/);
 });
 
 test('safeRelPath rejects escapes and .git', () => {

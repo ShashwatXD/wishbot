@@ -57,3 +57,4 @@ body.resizing iframe { pointer-events: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 body { transition: grid-template-columns var(--duration) var(--ease); }
 body.resizing { transition: none; }
+#projects-section { flex: 1 1 0; }

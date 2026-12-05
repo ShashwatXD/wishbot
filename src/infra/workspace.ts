@@ -63,6 +63,17 @@ export async function createUniqueDir(parent: string, slug: string): Promise<str
   throw new UserError(`Too many apps named "${slug}" in ${parent}.`);
 }
 
+export async function createDir(dir: string): Promise<void> {
+  await fs.mkdir(dir, { recursive: false }).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === 'EEXIST') throw new UserError(`${dir} already exists.`);
+    throw err;
+  });
+}
+
+export async function isDir(dir: string): Promise<boolean> {
+  return (await fs.stat(dir).catch(() => null))?.isDirectory() ?? false;
+}
+
 export async function removeDir(dir: string): Promise<void> {
   await fs.rm(dir, { recursive: true, force: true });
 }

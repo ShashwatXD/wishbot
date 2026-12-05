@@ -1,9 +1,9 @@
 import type http from 'node:http';
 import { UserError } from '../../domain/errors.ts';
-import type { BuildEvent, BuildTarget, EditorLauncher, FolderPicker } from '../../domain/types.ts';
-import type { BuildService } from '../../services/build/build.service.ts';
+import type { BuildEvent, ChatTarget, EditorLauncher, FolderPicker } from '../../domain/types.ts';
 import type { JobLock } from '../../services/build/job-lock.ts';
 import type { PromptService } from '../../services/build/prompt.service.ts';
+import type { AppService } from '../../services/app/app.service.ts';
 import type { ProjectService } from '../../services/project/project.service.ts';
 import type { SettingsService } from '../../services/settings/settings.service.ts';
 import type { TraceService } from '../../services/trace/trace.service.ts';
@@ -13,8 +13,8 @@ import { isSameOrigin } from '../security.ts';
 const MAX_PROMPT_CHARS = 4000;
 
 export interface ApiDeps {
+  apps: AppService;
   projects: ProjectService;
-  builds: BuildService;
   traces: TraceService;
   lock: JobLock;
   picker: FolderPicker;
@@ -28,10 +28,10 @@ type Handler = (body: Body, res: http.ServerResponse) => Promise<unknown>;
 
 const DEFAULT_FILE = 'index.html';
 
-export function createApiRoutes({ projects, builds, traces, lock, picker, editor, prompts, settings }: ApiDeps) {
-  async function target(body: Body): Promise<BuildTarget> {
-    if (body.dir) return { kind: 'existing', dir: projects.resolveDir(body.dir) };
-    return { kind: 'new', parent: await projects.resolveWorkspace(body.parent) };
+export function createApiRoutes({ apps, projects, traces, lock, picker, editor, prompts, settings }: ApiDeps) {
+  async function chatTarget(body: Body): Promise<ChatTarget> {
+    if (body.project) return { project: await projects.resolveProject(body.project) };
+    return { workspace: await apps.resolveWorkspace(body.workspace) };
   }
 
   async function generate(body: Body, res: http.ServerResponse): Promise<void> {
@@ -40,12 +40,12 @@ export function createApiRoutes({ projects, builds, traces, lock, picker, editor
     if (prompt.length > MAX_PROMPT_CHARS) throw new UserError(`Keep the request under ${MAX_PROMPT_CHARS} characters.`);
     const skill = typeof body.skill === 'string' && body.skill ? body.skill : undefined;
     await prompts.system(skill);
-    const buildTarget = await target(body);
     lock.assertFree();
+    const target = await chatTarget(body);
 
     const emit = openEventStream<BuildEvent>(res);
     try {
-      await lock.run(() => builds.run(buildTarget, prompt, emit, skill));
+      await lock.run(() => projects.start(target, prompt, emit, skill));
     } catch (err) {
       console.error('[build] failed:', err);
       emit({ type: 'error', message: (err as Error).message });
@@ -55,17 +55,17 @@ export function createApiRoutes({ projects, builds, traces, lock, picker, editor
 
   const routes: Record<string, Handler> = {
     '/api/pick-folder': async () => ({ dir: await picker.pick() }),
-    '/api/workspace': async (body) => projects.workspace(await projects.resolveWorkspace(body.dir)),
-    '/api/open': (body) => projects.open(projects.resolveDir(body.dir)),
+    '/api/workspace': async (body) => projects.workspace(await apps.resolveWorkspace(body.dir)),
+    '/api/project': async (body) => projects.project(await projects.resolveProject(body.dir)),
     '/api/restore': (body) =>
       lock.run(async () => {
-        const dir = projects.resolveDir(body.dir);
-        await projects.restore(dir, String(body.id ?? ''));
-        return projects.state(dir);
+        const dir = apps.resolveDir(body.dir);
+        await apps.restore(dir, String(body.id ?? ''));
+        return apps.state(dir);
       }),
     '/api/open-editor': async (body) => {
-      const dir = projects.resolveDir(body.dir);
-      await editor.open(dir, await projects.filePath(dir, typeof body.file === 'string' ? body.file : DEFAULT_FILE));
+      const dir = apps.resolveDir(body.dir);
+      await editor.open(dir, await apps.filePath(dir, typeof body.file === 'string' ? body.file : DEFAULT_FILE));
       return { ok: true };
     },
     '/api/skills': () => prompts.skills(),

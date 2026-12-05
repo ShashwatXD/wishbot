@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 const MAX_LINES = 300;
-const ROOTS = ['src', 'web', 'test', 'scripts', 'public', 'prompts'];
+const ROOTS = ['src', 'web', 'test', 'scripts', 'public', 'prompts', 'evals'];
 const CHECKED = new Set(['.ts', '.css', '.html', '.md']);
 
 interface Count {

@@ -6,6 +6,10 @@ import { DEFAULT_SKILL, type FileContent, type Skill } from '../../domain/types.
 const SKILL_ID = /^[a-z][a-z-]*$/;
 const HEADER_END = '\n---\n';
 const SKILL_ORDER = [DEFAULT_SKILL, 'sales', 'founder', 'engineer'];
+const WANTS_FILES = /\b(?:java\s?script|js|css|separate files?|multiple files?)\b/i;
+const SPLIT_FILES =
+  'Use separate files for this app: `index.html` + `style.css` + `app.js`, linked with relative paths ' +
+  '(`<link rel="stylesheet" href="style.css">`, `<script src="app.js" defer></script>`).';
 
 export interface UserMessageInput {
   files: FileContent[];
@@ -70,7 +74,7 @@ export class PromptService {
   userMessage({ files, history, request, retryReason }: UserMessageInput): string {
     const parts: string[] = [];
     if (history.length) {
-      parts.push('Earlier requests in this project (oldest first):\n' + history.map((h, i) => `${i + 1}. ${h}`).join('\n'));
+      parts.push('Earlier in this conversation (oldest first):\n' + history.map((h, i) => `${i + 1}. ${h}`).join('\n'));
     }
     parts.push(
       files.length
@@ -78,6 +82,7 @@ export class PromptService {
         : 'The project folder is empty: there are no files yet. Create them with `files`.',
     );
     parts.push(`New request:\n${request}`);
+    if (!files.length && WANTS_FILES.test(request)) parts.push(SPLIT_FILES);
     if (retryReason) {
       parts.push(
         `Your previous answer could not be applied: ${retryReason}\n` +

@@ -1,6 +1,6 @@
 name: Sales
 tagline: customer-ready
-description: Makes it clear and safe to show a customer, and flags what isn't.
+description: Customer-safe; flags what isn’t.
 ---
 Build it as a page a salesperson will show or send to a customer.
 - Customer-facing words only: no internal jargon, codenames, costs, margins or team names.

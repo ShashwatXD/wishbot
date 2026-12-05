@@ -5,6 +5,7 @@ import type { LlmTrace, TraceOverview, TraceStore, TraceSummary } from '../../do
 const MAX_LISTED = 200;
 const MAX_REQUEST_CHARS = 300;
 const MONTH_PREFIX_CHARS = 7;
+const DAY_PREFIX_CHARS = 10;
 
 export type TraceInput = Omit<LlmTrace, 'id' | 'at' | 'costUsd'>;
 
@@ -30,6 +31,13 @@ export class TraceService {
       costUsd: this.cost(input),
     };
     await this.store.append(trace).catch((err: Error) => console.error('[trace] could not save:', err.message));
+  }
+
+  async spend(): Promise<{ todayUsd: number; monthUsd: number }> {
+    const now = new Date().toISOString();
+    const traces = await this.store.list();
+    const since = (chars: number) => traces.filter((t) => t.at.startsWith(now.slice(0, chars))).reduce((sum, t) => sum + t.costUsd, 0);
+    return { todayUsd: since(DAY_PREFIX_CHARS), monthUsd: since(MONTH_PREFIX_CHARS) };
   }
 
   async overview(): Promise<TraceOverview> {

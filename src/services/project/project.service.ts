@@ -1,159 +1,118 @@
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { ApplyError, UserError } from '../../domain/errors.ts';
+import { UserError } from '../../domain/errors.ts';
 import { slugify } from '../../domain/naming.ts';
 import {
-  WORKING_REV,
-  type AppSummary,
-  type BuildStats,
-  type Changes,
-  type FileContent,
+  APP_DIR,
+  DEFAULT_SKILL,
+  type BuildEvent,
+  type BuildTarget,
+  type ChatEntry,
+  type ChatTarget,
   type ProjectState,
-  type Version,
-  type VersionKind,
+  type ProjectSummary,
   type WorkspaceState,
 } from '../../domain/types.ts';
-import { OBJECT_ID_RE } from '../../infra/store/object-store.ts';
-import { Repository, type StoredVersion } from '../../infra/store/repository.ts';
+import { appendChat, lastActivity, readChat, readMeta, writeMeta, type ProjectMeta } from '../../infra/project-store.ts';
 import * as workspace from '../../infra/workspace.ts';
+import type { AppService } from '../app/app.service.ts';
+import type { BuildService } from '../build/build.service.ts';
 
-const MAX_FILE_BYTES = 1_000_000;
-const MAX_SUMMARY_CHARS = 200;
+const MAX_NAME_CHARS = 60;
+const MAX_SLUG_CHARS = 40;
+const HISTORY_TURNS = 8;
+const HISTORY_TEXT_CHARS = 400;
+const LABEL: Record<ChatEntry['kind'], string> = { build: 'changed the app', answer: 'answered', error: 'failed' };
 
-const toVersion = ({ id, record }: StoredVersion): Version => ({
-  n: record.n,
-  id,
-  kind: record.kind,
-  date: record.createdAt,
-  summary: record.summary,
-  prompt: record.prompt,
-  ...(record.stats && { stats: record.stats }),
-  ...(record.notes?.length && { notes: record.notes }),
-});
+const short = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
+const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
+
+function history(chat: ChatEntry[]): string[] {
+  return chat.slice(-HISTORY_TURNS).map((e) => `User: ${short(e.prompt, HISTORY_TEXT_CHARS)}\nYou (${LABEL[e.kind]}): ${short(e.text, HISTORY_TEXT_CHARS)}`);
+}
 
 export class ProjectService {
+  private readonly apps: AppService;
+  private readonly builds: BuildService;
   private readonly appRoot: string;
 
-  constructor(appRoot: string) {
+  constructor(apps: AppService, builds: BuildService, appRoot: string) {
+    this.apps = apps;
+    this.builds = builds;
     this.appRoot = appRoot;
   }
 
-  resolveDir(input: unknown): string {
-    return workspace.resolveProjectDir(input, this.appRoot);
-  }
-
-  resolveWorkspace(input: unknown): Promise<string> {
-    return workspace.resolveWorkspaceDir(input, this.appRoot);
-  }
-
-  async workspace(dir: string): Promise<WorkspaceState> {
-    if (await Repository.isRepo(dir)) return { dir, isProject: true, apps: [] };
-    const subdirs = await workspace.listSubdirs(dir);
-    const repos = await Promise.all(subdirs.map(async (d) => ((await Repository.isRepo(d)) ? d : null)));
-    const apps = await Promise.all(repos.filter((d): d is string => d !== null).map((d) => this.summary(d)));
-    return { dir, isProject: false, apps: apps.sort((a, b) => b.updated.localeCompare(a.updated)) };
-  }
-
-  async create(parent: string, title: string): Promise<string> {
-    const dir = await workspace.createUniqueDir(parent, slugify(title));
-    this.resolveDir(dir);
-    await Repository.init(dir);
+  async resolveProject(input: unknown): Promise<string> {
+    const dir = workspace.resolveProjectDir(input, this.appRoot);
+    if (!(await readMeta(dir))) throw new UserError(`${dir} is not a Wishbot project.`);
     return dir;
   }
 
-  async discard(dir: string): Promise<void> {
-    await workspace.removeDir(this.resolveDir(dir));
+  async workspace(dir: string): Promise<WorkspaceState> {
+    const all = await Promise.all((await workspace.listSubdirs(dir)).map((d) => this.summary(d)));
+    const projects = all.filter((p): p is ProjectSummary => p !== null);
+    return { dir, projects: projects.sort((a, b) => b.updated.localeCompare(a.updated)) };
   }
 
-  async open(dir: string): Promise<ProjectState> {
-    if (!(await Repository.isRepo(dir))) throw new UserError(`${dir} is not a Wishbot app folder.`);
-    return this.state(dir);
+  async create(workspaceDir: string, prompt: string): Promise<{ dir: string; name: string }> {
+    const name = short(oneLine(prompt), MAX_NAME_CHARS);
+    if (!name) throw new UserError('Describe what you want first.');
+    const dir = await workspace.createUniqueDir(workspaceDir, slugify(name).slice(0, MAX_SLUG_CHARS).replace(/-+$/, ''));
+    await writeMeta(dir, { name, created: new Date().toISOString() });
+    return { dir, name };
   }
 
-  async state(dir: string): Promise<ProjectState> {
-    return { dir, name: path.basename(dir), versions: await this.versions(dir), files: await this.listFiles(dir) };
+  async project(dir: string): Promise<ProjectState> {
+    const meta = await this.meta(dir);
+    const appDir = path.join(dir, APP_DIR);
+    const app = (await this.apps.isApp(appDir)) ? { ...(await this.apps.state(appDir)), name: meta.name } : null;
+    return { dir, name: meta.name, chat: await readChat(dir), app };
   }
 
-  async versions(dir: string): Promise<Version[]> {
-    return (await new Repository(dir).log()).map(toVersion);
+  async start(target: ChatTarget, prompt: string, emit: (e: BuildEvent) => void, skill?: string): Promise<void> {
+    if ('project' in target) return this.send(target.project, prompt, emit, skill);
+    const created = await this.create(target.workspace, prompt);
+    emit({ type: 'project', ...created });
+    await this.send(created.dir, prompt, emit, skill);
   }
 
-  listFiles(dir: string): Promise<string[]> {
-    return new Repository(dir).listFiles();
-  }
-
-  async contextFiles(dir: string): Promise<FileContent[]> {
-    return workspace.readTextFiles(dir, await this.listFiles(dir));
-  }
-
-  async apply(dir: string, changes: Changes): Promise<string[]> {
-    const pending = new Map<string, string>();
-
-    for (const file of changes.files ?? []) {
-      const rel = workspace.safeRelPath(file.path);
-      if (typeof file.content !== 'string') throw new ApplyError(`No content for ${rel}`);
-      pending.set(rel, file.content);
-    }
-
-    for (const edit of changes.edits ?? []) {
-      const rel = workspace.safeRelPath(edit.path);
-      const base = pending.get(rel) ?? (await workspace.readText(dir, rel));
-      if (base === null) throw new ApplyError(`Edit targets a file that does not exist: ${rel}`);
-      if (!edit.find) throw new ApplyError(`Empty "find" in edit for ${rel}`);
-      const at = base.indexOf(edit.find);
-      const snippet = JSON.stringify(edit.find.slice(0, 80));
-      if (at < 0) throw new ApplyError(`Edit text not found in ${rel}: ${snippet}`);
-      if (base.indexOf(edit.find, at + 1) >= 0) throw new ApplyError(`Edit text appears more than once in ${rel}: ${snippet}`);
-      pending.set(rel, base.slice(0, at) + edit.replace + base.slice(at + edit.find.length));
-    }
-
-    for (const [rel, content] of pending) {
-      if (Buffer.byteLength(content) > MAX_FILE_BYTES) throw new ApplyError(`${rel} is too large.`);
-      if (/(^|\/)index\.html$/.test(rel) && !/<html[\s>]/i.test(content)) {
-        throw new ApplyError(`${rel} is not a complete HTML document.`);
+  async send(dir: string, prompt: string, emit: (e: BuildEvent) => void, skill: string = DEFAULT_SKILL): Promise<void> {
+    const meta = await this.meta(dir);
+    const chat = await readChat(dir);
+    const appDir = path.join(dir, APP_DIR);
+    const target: BuildTarget = (await this.apps.isApp(appDir)) ? { kind: 'existing', dir: appDir } : { kind: 'new', dir: appDir };
+    const base = { id: randomUUID(), at: new Date().toISOString(), prompt, skill };
+    const out: { entry?: ChatEntry; name?: string } = {};
+    const relay = (e: BuildEvent) => {
+      if (e.type === 'done') {
+        out.entry = { ...base, kind: 'build', text: e.version.summary, versionId: e.version.id };
+        if (target.kind === 'new' && e.title) out.name = short(oneLine(e.title), MAX_NAME_CHARS);
       }
+      if (e.type === 'answer') out.entry = { ...base, kind: 'answer', text: e.message };
+      emit(e);
+    };
+    try {
+      await this.builds.run(target, prompt, relay, { skill, history: history(chat) });
+    } catch (err) {
+      await appendChat(dir, { ...base, kind: 'error', text: (err as Error).message });
+      throw err;
     }
-
-    await workspace.writeFiles(dir, pending);
-    return [...pending.keys()];
+    if (out.entry) await appendChat(dir, out.entry);
+    if (out.name) await writeMeta(dir, { ...meta, name: out.name });
   }
 
-  async commit(dir: string, summary: string, prompt = '', kind: VersionKind = 'build', stats?: BuildStats, notes: string[] = []): Promise<Version | null> {
-    const line = summary.replace(/\s+/g, ' ').trim().slice(0, MAX_SUMMARY_CHARS) || 'update';
-    const stored = await new Repository(dir).commit({ kind, summary: line, prompt, ...(stats && { stats }), ...(notes.length && { notes }) });
-    return stored && toVersion(stored);
+  private async meta(dir: string): Promise<ProjectMeta> {
+    const meta = await readMeta(dir);
+    if (!meta) throw new UserError(`${dir} is not a Wishbot project.`);
+    return meta;
   }
 
-  async commitManualEdits(dir: string): Promise<Version | null> {
-    return (await new Repository(dir).isDirty()) ? this.commit(dir, 'manual edit', '', 'manual') : null;
-  }
-
-  async restore(dir: string, id: string): Promise<Version | null> {
-    const target = await this.findVersion(dir, id);
-    await this.commitManualEdits(dir);
-    await new Repository(dir).checkout(target.id);
-    return this.commit(dir, `restore v${target.n}`, '', 'restore');
-  }
-
-  async filePath(dir: string, rel: string): Promise<string> {
-    if (!(await Repository.isRepo(dir))) throw new UserError(`${dir} is not a Wishbot app folder.`);
-    return path.join(dir, workspace.safeRelPath(rel));
-  }
-
-  async readFile(dir: string, rev: string, rel: string): Promise<Buffer | null> {
-    const safe = workspace.safeRelPath(rel);
-    if (rev === WORKING_REV) return workspace.readFile(dir, safe);
-    return new Repository(dir).readFile((await this.findVersion(dir, rev)).id, safe);
-  }
-
-  private async findVersion(dir: string, id: string): Promise<Version> {
-    if (!OBJECT_ID_RE.test(id)) throw new UserError('Bad version id.');
-    const version = (await this.versions(dir)).find((v) => v.id === id);
-    if (!version) throw new UserError('That version does not exist.');
-    return version;
-  }
-
-  private async summary(dir: string): Promise<AppSummary> {
-    const head = await new Repository(dir).head();
-    return { name: path.basename(dir), dir, versions: head?.record.n ?? 0, updated: head?.record.createdAt ?? '' };
+  private async summary(dir: string): Promise<ProjectSummary | null> {
+    const meta = await readMeta(dir);
+    if (!meta) return null;
+    const appDir = path.join(dir, APP_DIR);
+    const app = (await this.apps.isApp(appDir)) ? { ...(await this.apps.summary(appDir)), name: meta.name } : null;
+    const updated = [await lastActivity(dir, meta.created), app?.updated ?? ''].reduce((a, b) => (b > a ? b : a), meta.created);
+    return { dir, name: meta.name, created: meta.created, updated, app };
   }
 }

@@ -1,7 +1,7 @@
 import type http from 'node:http';
 import path from 'node:path';
 import { WORKING_REV } from '../../domain/types.ts';
-import type { ProjectService } from '../../services/project/project.service.ts';
+import type { AppService } from '../../services/app/app.service.ts';
 import { mimeType } from '../mime.ts';
 import { send } from '../respond.ts';
 import { PREVIEW_CSP } from '../security.ts';
@@ -11,7 +11,7 @@ const HEADERS = { 'content-security-policy': PREVIEW_CSP };
 
 const escapeHtml = (s: string) => s.replace(/[<>&"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export function createPreviewRoute(projects: ProjectService) {
+export function createPreviewRoute(projects: AppService) {
   return async function handlePreview(res: http.ServerResponse, route: string): Promise<void> {
     const match = PREVIEW_ROUTE.exec(route);
     if (!match) return send(res, 404, 'Not found', 'text/plain');

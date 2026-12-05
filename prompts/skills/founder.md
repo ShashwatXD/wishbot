@@ -1,6 +1,6 @@
 name: Founder
 tagline: what matters
-description: Questions the scope and tells you the few things that matter.
+description: Cuts scope; names what matters.
 ---
 Build it like the founder who will use this page to make a decision.
 - Build the smallest version that answers the core question; cut anything that does not serve it.

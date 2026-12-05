@@ -15,6 +15,7 @@ export class FakeClient implements LlmClient {
     const result: LlmResult = fresh
       ? { title: 'Fake page', summary: `create: ${request}`, files: [{ path: 'index.html', content: page(item) }] }
       : { summary: `add: ${request}`, edits: [{ path: 'index.html', find: MARKER, replace: item + MARKER }] };
+    if (request.trim().endsWith('?')) return { result: { mode: 'answer', summary: `answer: ${request}` }, usage: { ms: 0, inputTokens: 0, outputTokens: 0, thoughtTokens: 0 } };
     if (system.includes('In `notes`')) result.notes = [`noted: ${request}`, '  ', 42 as unknown as string];
     return { result, usage: { ms: 5, inputTokens: 0, outputTokens: 0, thoughtTokens: 0 } };
   }

@@ -9,7 +9,7 @@ import { isAllowedHost } from './security.ts';
 
 export function createHttpServer(config: Config, deps: ApiDeps): http.Server {
   const handleApi = createApiRoutes(deps);
-  const handlePreview = createPreviewRoute(deps.projects);
+  const handlePreview = createPreviewRoute(deps.apps);
   const handleStatic = createStaticRoute(config.publicDir);
 
   return http.createServer(async (req, res) => {

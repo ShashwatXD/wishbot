@@ -1,7 +1,8 @@
 import path from 'node:path';
 import { ApplyError, LlmError } from '../../domain/errors.ts';
-import { DEFAULT_SKILL, type BuildEvent, type BuildTarget, type FileContent, type LlmClient, type LlmResult, type LlmUsage, type TraceOutcome } from '../../domain/types.ts';
-import type { ProjectService } from '../project/project.service.ts';
+import { APP_DIR, DEFAULT_SKILL, type BuildEvent, type BuildOptions, type BuildTarget, type FileContent, type LlmClient, type LlmResult, type LlmUsage, type TraceOutcome } from '../../domain/types.ts';
+import type { AppService } from '../app/app.service.ts';
+import type { BuildGuard } from '../guard/guard.ts';
 import type { TraceService } from '../trace/trace.service.ts';
 import type { PromptService } from './prompt.service.ts';
 
@@ -10,6 +11,10 @@ const MAX_ATTEMPTS = 2;
 const EMPTY_USAGE: LlmUsage = { ms: 0, inputTokens: 0, outputTokens: 0, thoughtTokens: 0 };
 const NEW_APP_LABEL = '(new app)';
 const MAX_NOTES = 3;
+
+const appLabel = (dir: string) => path.basename(path.basename(dir) === APP_DIR ? path.dirname(dir) : dir);
+
+const isAnswer = (r: LlmResult) => r.mode === 'answer' || (!r.files?.length && !r.edits?.length);
 const MAX_NOTE_CHARS = 300;
 
 const cleanNotes = (notes: unknown): string[] =>
@@ -31,18 +36,20 @@ interface BuildContext {
 
 export class BuildService {
   private readonly llm: LlmClient;
-  private readonly projects: ProjectService;
+  private readonly projects: AppService;
   private readonly prompts: PromptService;
   private readonly traces: TraceService;
+  private readonly guard: BuildGuard;
 
-  constructor(llm: LlmClient, projects: ProjectService, prompts: PromptService, traces: TraceService) {
+  constructor(llm: LlmClient, projects: AppService, prompts: PromptService, traces: TraceService, guard: BuildGuard) {
     this.llm = llm;
     this.projects = projects;
     this.prompts = prompts;
     this.traces = traces;
+    this.guard = guard;
   }
 
-  async run(target: BuildTarget, request: string, emit: (e: BuildEvent) => void, skill: string = DEFAULT_SKILL): Promise<void> {
+  async run(target: BuildTarget, request: string, emit: (e: BuildEvent) => void, { skill = DEFAULT_SKILL, history }: BuildOptions = {}): Promise<void> {
     const context: BuildContext = {
       target,
       request,
@@ -50,6 +57,7 @@ export class BuildService {
       skill,
       system: await this.prompts.system(skill),
       ...(target.kind === 'existing' ? await this.existingContext(target.dir, emit) : { history: [], files: [] }),
+      ...(history && { history }),
     };
     try {
       await this.attempt(context, 1, EMPTY_USAGE);
@@ -72,11 +80,13 @@ export class BuildService {
 
   private async attempt(ctx: BuildContext, attempt: number, usageSoFar: LlmUsage, retryReason?: string): Promise<void> {
     ctx.emit({ type: 'status', message: retryReason ? 'Edits did not apply, retrying with full files…' : 'Generating…' });
+    const user = this.prompts.userMessage({ files: ctx.files, history: ctx.history, request: ctx.request, retryReason });
+    await this.guard.beforeCall(ctx.system, user);
     const started = Date.now();
     const { result, usage } = await this.llm
       .generate({
         system: ctx.system,
-        user: this.prompts.userMessage({ files: ctx.files, history: ctx.history, request: ctx.request, retryReason }),
+        user,
         request: ctx.request,
         onProgress: (chars) => ctx.emit({ type: 'progress', chars }),
       })
@@ -86,7 +96,13 @@ export class BuildService {
       });
     const total = addUsage(usageSoFar, usage);
 
+    if (isAnswer(result)) {
+      await this.trace(ctx, attempt, usage, 'success');
+      ctx.emit({ type: 'answer', message: result.summary, skill: ctx.skill, usage: total, costUsd: this.traces.cost(total) });
+      return;
+    }
     try {
+      this.guard.checkOutput(result);
       const dir = await this.projectDir(ctx, result);
       const changed = await this.projects.apply(dir, result);
       if (!changed.length) throw new ApplyError('the answer contained no file changes.');
@@ -104,7 +120,7 @@ export class BuildService {
       const version = await this.projects.commit(dir, result.summary, ctx.request, 'build', stats, cleanNotes(result.notes));
       if (!version) throw new LlmError('The model returned files identical to the current ones. Nothing changed.');
       await this.trace(ctx, attempt, usage, 'success');
-      ctx.emit({ type: 'done', dir, version, changed, usage: total, costUsd, attempts: attempt });
+      ctx.emit({ type: 'done', dir, ...(result.title && { title: result.title }), version, changed, usage: total, costUsd, attempts: attempt });
     } catch (err) {
       const retry = err instanceof ApplyError && attempt < MAX_ATTEMPTS;
       await this.trace(ctx, attempt, usage, retry ? 'retried' : 'failed', (err as Error).message);
@@ -118,7 +134,7 @@ export class BuildService {
     return this.traces.record({
       ...usage,
       model: this.llm.model,
-      app: dir ? path.basename(dir) : NEW_APP_LABEL,
+      app: dir ? appLabel(dir) : NEW_APP_LABEL,
       request: ctx.request,
       attempt,
       outcome,
@@ -128,7 +144,7 @@ export class BuildService {
 
   private async projectDir(ctx: BuildContext, result: LlmResult): Promise<string> {
     if (ctx.target.kind === 'existing') return ctx.target.dir;
-    ctx.created ??= await this.projects.create(ctx.target.parent, result.title || ctx.request);
+    ctx.created ??= await this.projects.createAt(ctx.target.dir);
     return ctx.created;
   }
 }

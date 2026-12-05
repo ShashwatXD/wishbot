@@ -1,5 +1,6 @@
 export const WORKING_REV = 'work';
 export const META_DIR = '.wishbot';
+export const APP_DIR = 'app';
 
 export type VersionKind = 'build' | 'manual' | 'restore';
 
@@ -20,6 +21,13 @@ export interface Changes {
 }
 
 export const DEFAULT_SKILL = 'builder';
+
+export interface Limits {
+  maxInputTokens: number;
+  maxOutputTokens: number;
+  dailyBudgetUsd: number;
+  monthlyBudgetUsd: number;
+}
 
 export interface Skill {
   id: string;
@@ -50,7 +58,7 @@ export interface Version {
   notes?: string[];
 }
 
-export interface ProjectState {
+export interface AppState {
   dir: string;
   name: string;
   versions: Version[];
@@ -64,13 +72,46 @@ export interface AppSummary {
   updated: string;
 }
 
-export interface WorkspaceState {
+export interface ProjectSummary {
   dir: string;
-  isProject: boolean;
-  apps: AppSummary[];
+  name: string;
+  created: string;
+  updated: string;
+  app: AppSummary | null;
 }
 
-export type BuildTarget = { kind: 'existing'; dir: string } | { kind: 'new'; parent: string };
+export interface WorkspaceState {
+  dir: string;
+  projects: ProjectSummary[];
+}
+
+export type ChatKind = 'build' | 'answer' | 'error';
+
+export interface ChatEntry {
+  id: string;
+  at: string;
+  kind: ChatKind;
+  prompt: string;
+  text: string;
+  skill: string;
+  versionId?: string;
+}
+
+export interface ProjectState {
+  dir: string;
+  name: string;
+  chat: ChatEntry[];
+  app: AppState | null;
+}
+
+export type BuildTarget = { kind: 'existing'; dir: string } | { kind: 'new'; dir: string };
+
+export type ChatTarget = { project: string } | { workspace: string };
+
+export interface BuildOptions {
+  skill?: string;
+  history?: string[];
+}
 
 export interface FolderPicker {
   pick(): Promise<string | null>;
@@ -106,7 +147,10 @@ export interface EditorLauncher {
   open(dir: string, file: string): Promise<void>;
 }
 
+export type ReplyMode = 'build' | 'answer';
+
 export interface LlmResult extends Changes {
+  mode?: ReplyMode;
   title?: string;
   summary: string;
   notes?: string[];
@@ -139,7 +183,9 @@ export interface LlmClient {
 export type BuildEvent =
   | { type: 'status'; message: string }
   | { type: 'progress'; chars: number }
-  | { type: 'done'; dir: string; version: Version; changed: string[]; usage: LlmUsage; costUsd: number; attempts: number }
+  | { type: 'project'; dir: string; name: string }
+  | { type: 'done'; dir: string; title?: string; version: Version; changed: string[]; usage: LlmUsage; costUsd: number; attempts: number }
+  | { type: 'answer'; message: string; skill: string; usage: LlmUsage; costUsd: number }
   | { type: 'error'; message: string };
 
 export type TraceOutcome = 'success' | 'retried' | 'failed';

@@ -24,9 +24,9 @@
       <div class="nav-label">Workspace</div>
       <button id="pick" type="button" class="nav-item"><span id="workspace" class="nav-text">Choose folder</span></button>
     </div>
-    <div id="apps-section" class="nav-group" hidden>
-      <div class="nav-label">Apps<button id="new-app" type="button" class="icon-button small" aria-label="New app" title="New app"></button></div>
-      <ul id="apps" class="nav-list"></ul>
+    <div id="projects-section" class="nav-group" hidden>
+      <div class="nav-label">Projects<button id="new-project" type="button" class="icon-button small" aria-label="New project" title="New project (new chat)"></button></div>
+      <ul id="projects" class="nav-list"></ul>
     </div>
     <div id="versions-section" class="nav-group grow" hidden>
       <div class="nav-label">Versions</div>
@@ -41,9 +41,8 @@
       <div class="composer-shell">
         <div class="composer-top"><span id="target" class="target-chip"></span><span id="status" class="status"></span></div>
         <div class="composer-box">
-          <textarea id="prompt" rows="2" aria-label="Describe the app or a change" disabled></textarea>
+          <textarea id="prompt" rows="1" aria-label="Describe the app or a change" disabled></textarea>
           <div class="composer-row">
-            <button id="composer-new" type="button" class="icon-button" aria-label="New app" title="New app"></button>
             <span class="spacer"></span>
             <button id="skill-button" type="button" class="skill-button" popovertarget="skill-menu" aria-label="Choose an assistant" title="Choose an assistant"></button>
             <button id="send" type="submit" class="send" aria-label="Generate" title="Generate (⌘↵)" disabled></button>

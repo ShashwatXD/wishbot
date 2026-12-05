@@ -1,4 +1,4 @@
-import type { ProjectState, Skill, Version, WorkspaceState } from '../api/client.js';
+import type { AppState, ProjectState, Skill, Version, WorkspaceState } from '../api/client.js';
 
 export interface LiveRun {
   prompt: string;
@@ -15,6 +15,7 @@ export type Device = 'desktop' | 'mobile';
 export interface ViewState {
   workspace: WorkspaceState | null;
   project: ProjectState | null;
+  app: AppState | null;
   viewing: string;
   busy: boolean;
   run: LiveRun | null;
@@ -28,7 +29,8 @@ export interface ViewState {
 
 export interface Actions {
   pick: () => void;
-  openApp: (dir: string) => void;
+  openProject: (dir: string) => void;
+  newProject: () => void;
   viewVersion: (rev: string) => void;
   restore: (v: Version) => void;
   usePrompt: (text: string) => void;

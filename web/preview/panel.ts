@@ -1,4 +1,4 @@
-import { previewUrl, type ProjectState } from '../api/client.js';
+import { previewUrl, type AppState } from '../api/client.js';
 import { dom, element, replay } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import type { Actions, ViewState } from '../ui/state.js';
@@ -23,7 +23,7 @@ function renderControls(state: ViewState): void {
 }
 
 function renderFiles(state: ViewState, actions: Actions): void {
-  const files = state.project?.files ?? [];
+  const files = state.app?.files ?? [];
   dom.filesCard.hidden = !files.length;
   dom.files.replaceChildren(
     ...files.map((f) => {
@@ -35,7 +35,7 @@ function renderFiles(state: ViewState, actions: Actions): void {
   );
 }
 
-function renderPreview(project: ProjectState, state: ViewState): void {
+function renderPreview(project: AppState, state: ViewState): void {
   const url = previewUrl(project.dir, state.viewing);
   const key = `${url}|${project.versions[0]?.id}|${project.files.join()}`;
   if (key === loaded.preview) return;
@@ -51,7 +51,7 @@ async function codeLines(url: string, file: string): Promise<string[]> {
   return TEXT_TYPE.test(res.headers.get('content-type') ?? '') ? (await res.text()).split('\n') : ['Binary file, not shown.'];
 }
 
-async function renderCode(project: ProjectState, state: ViewState): Promise<void> {
+async function renderCode(project: AppState, state: ViewState): Promise<void> {
   const url = fileUrl(project.dir, state.viewing, state.file);
   const key = `${url}|${project.versions[0]?.id}`;
   if (key === loaded.code) return;
@@ -67,8 +67,9 @@ async function renderCode(project: ProjectState, state: ViewState): Promise<void
 export function renderPanel(state: ViewState, actions: Actions): void {
   renderControls(state);
   renderFiles(state, actions);
-  const project = state.project;
+  const project = state.app;
   dom.openMenuButton.hidden = !project?.versions.length;
+  dom.stage.classList.toggle('empty', !project?.versions.length);
   if (!project?.versions.length) {
     dom.frame.removeAttribute('src');
     dom.frame.classList.remove('loading-frame');

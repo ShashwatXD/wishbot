@@ -6,15 +6,17 @@ import { JsonSettingsStore } from './infra/settings-store.ts';
 import { SettingsService } from './services/settings/settings.service.ts';
 import { NativeEditorLauncher } from './infra/os/editor.ts';
 import { NativeFolderPicker } from './infra/os/folder-picker.ts';
+import { BuildGuard } from './services/guard/guard.ts';
 import { BuildService } from './services/build/build.service.ts';
 import { JobLock } from './services/build/job-lock.ts';
 import { PromptService } from './services/build/prompt.service.ts';
 import { JsonlTraceStore } from './infra/trace-store.ts';
 import { ProjectService } from './services/project/project.service.ts';
+import { AppService } from './services/app/app.service.ts';
 import { TraceService } from './services/trace/trace.service.ts';
 
 const config = loadConfig();
-const projects = new ProjectService(config.rootDir);
+const apps = new AppService(config.rootDir);
 const traces = new TraceService(new JsonlTraceStore(config.tracesFile), config.llm.prices);
 const prompts = new PromptService(config.promptsDir);
 const settings = new SettingsService(new JsonSettingsStore(config.settingsFile), new GeminiKeyVerifier(config.llm.model), {
@@ -23,10 +25,11 @@ const settings = new SettingsService(new JsonSettingsStore(config.settingsFile),
   fake: config.llm.fake,
 });
 await settings.load();
-const builds = new BuildService(createLlmClient(config.llm, settings), projects, prompts, traces);
+const builds = new BuildService(createLlmClient(config.llm, settings), apps, prompts, traces, new BuildGuard(traces, config.limits));
+const projects = new ProjectService(apps, builds, config.rootDir);
 const server = createHttpServer(config, {
+  apps,
   projects,
-  builds,
   traces,
   lock: new JobLock(),
   picker: new NativeFolderPicker(),

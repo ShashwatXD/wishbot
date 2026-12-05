@@ -4,6 +4,7 @@ import type { LlmResult } from '../../domain/types.ts';
 export const RESPONSE_SCHEMA = {
   type: 'OBJECT',
   properties: {
+    mode: { type: 'STRING', enum: ['build', 'answer'] },
     title: { type: 'STRING' },
     summary: { type: 'STRING' },
     notes: { type: 'ARRAY', items: { type: 'STRING' } },
@@ -24,8 +25,8 @@ export const RESPONSE_SCHEMA = {
       },
     },
   },
-  required: ['summary'],
-  propertyOrdering: ['title', 'summary', 'notes', 'edits', 'files'],
+  required: ['mode', 'summary'],
+  propertyOrdering: ['mode', 'title', 'summary', 'notes', 'edits', 'files'],
 } as const;
 
 function parseJson(text: string): unknown {
