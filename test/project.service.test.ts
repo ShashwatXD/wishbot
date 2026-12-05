@@ -36,7 +36,7 @@ test('create names folders uniquely and the workspace lists them', async () => {
 });
 
 test('safeRelPath rejects escapes and .git', () => {
-  for (const bad of ['../x', '/etc/passwd', 'a/../../x', '.git/config', 'a\\b', '']) {
+  for (const bad of ['../x', '/etc/passwd', 'a/../../x', '.git/config', '.wishbot/HEAD', 'a\\b', '']) {
     assert.throws(() => safeRelPath(bad), ApplyError, bad);
   }
   assert.equal(safeRelPath('src/./app.py'), 'src/app.py');
@@ -66,7 +66,7 @@ test('create, edit, list versions, restore (append-only)', async () => {
   const v2 = await projects.commit(dir, 'rename', 'call it two');
   assert.equal(v2?.n, 2);
 
-  const v3 = await projects.restore(dir, v1!.sha);
+  const v3 = await projects.restore(dir, v1!.id);
   assert.equal(v3?.n, 3);
   assert.equal(v3?.summary, 'restore v1');
   assert.match(await fs.readFile(path.join(dir, 'index.html'), 'utf8'), /One/);
@@ -75,7 +75,7 @@ test('create, edit, list versions, restore (append-only)', async () => {
   const versions = await projects.versions(dir);
   assert.deepEqual(versions.map((v) => v.n), [3, 2, 1]);
   assert.equal(versions[1]!.prompt, 'call it two');
-  assert.match((await projects.readFile(dir, v2!.sha, 'index.html'))!.toString(), /Two/);
+  assert.match((await projects.readFile(dir, v2!.id, 'index.html'))!.toString(), /Two/);
 });
 
 test('invalid changes write nothing', async () => {

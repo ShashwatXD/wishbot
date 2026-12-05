@@ -1,6 +1,6 @@
 # Wishbot
 
-Describe an internal tool in plain English. Wishbot (Gemini) writes it into a folder you pick, shows it in a sandboxed preview, and saves every change as a git commit you can restore.
+Describe an internal tool in plain English. Wishbot (Gemini) writes it into a folder you pick, shows it in a sandboxed preview, and saves every change as a version you can restore.
 
 ## Run
 ```bash
@@ -10,7 +10,7 @@ npm start                 # http://localhost:4317
 npm run start:fake        # no key needed: canned pages, for trying the flow
 npm test && npm run typecheck
 ```
-Needs Node ≥ 23.6 and git.
+Needs Node ≥ 23.6.
 
 ## Use
 1. Click **Choose folder…** and pick where your apps live (e.g. `~/apps/wishbot`). Existing apps there are listed.

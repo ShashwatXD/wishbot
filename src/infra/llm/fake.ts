@@ -6,6 +6,8 @@ const page = (items: string) =>
   `<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>Fake</title></head>\n<body><h1>Fake page</h1>\n<ul>${items}${MARKER}</ul>\n</body></html>\n`;
 
 export class FakeClient implements LlmClient {
+  readonly model = 'fake';
+
   async generate({ user, request, onProgress }: LlmRequest): Promise<LlmResponse> {
     onProgress?.(100);
     const item = `<li>${request.replace(/[<>&]/g, '')}</li>`;

@@ -8,14 +8,24 @@ import {
   type FileContent,
   type ProjectState,
   type Version,
+  type VersionKind,
   type WorkspaceState,
 } from '../../domain/types.ts';
-import * as git from '../../infra/git.ts';
+import { OBJECT_ID_RE } from '../../infra/store/object-store.ts';
+import { Repository, type StoredVersion } from '../../infra/store/repository.ts';
 import * as workspace from '../../infra/workspace.ts';
 
 const MAX_FILE_BYTES = 1_000_000;
-const SHA_RE = /^[0-9a-f]{7,40}$/;
-const PROMPT_PREFIX = '\n\nprompt: ';
+const MAX_SUMMARY_CHARS = 200;
+
+const toVersion = ({ id, record }: StoredVersion): Version => ({
+  n: record.n,
+  id,
+  kind: record.kind,
+  date: record.createdAt,
+  summary: record.summary,
+  prompt: record.prompt,
+});
 
 export class ProjectService {
   private readonly appRoot: string;
@@ -33,8 +43,9 @@ export class ProjectService {
   }
 
   async workspace(dir: string): Promise<WorkspaceState> {
-    if (await git.isRepo(dir)) return { dir, isProject: true, apps: [] };
-    const repos = await Promise.all((await workspace.listSubdirs(dir)).map(async (d) => ((await git.isRepo(d)) ? d : null)));
+    if (await Repository.isRepo(dir)) return { dir, isProject: true, apps: [] };
+    const subdirs = await workspace.listSubdirs(dir);
+    const repos = await Promise.all(subdirs.map(async (d) => ((await Repository.isRepo(d)) ? d : null)));
     const apps = await Promise.all(repos.filter((d): d is string => d !== null).map((d) => this.summary(d)));
     return { dir, isProject: false, apps: apps.sort((a, b) => b.updated.localeCompare(a.updated)) };
   }
@@ -42,7 +53,7 @@ export class ProjectService {
   async create(parent: string, title: string): Promise<string> {
     const dir = await workspace.createUniqueDir(parent, slugify(title));
     this.resolveDir(dir);
-    await git.init(dir);
+    await Repository.init(dir);
     return dir;
   }
 
@@ -51,36 +62,24 @@ export class ProjectService {
   }
 
   async open(dir: string): Promise<ProjectState> {
-    if (!(await git.isRepo(dir))) throw new UserError(`${dir} is not a Wishbot app folder.`);
+    if (!(await Repository.isRepo(dir))) throw new UserError(`${dir} is not a Wishbot app folder.`);
     return this.state(dir);
   }
 
   async state(dir: string): Promise<ProjectState> {
-    return { dir, name: path.basename(dir), versions: await this.versions(dir), files: await git.listFiles(dir) };
-  }
-
-  private async summary(dir: string): Promise<AppSummary> {
-    const commits = await git.log(dir);
-    return { name: path.basename(dir), dir, versions: commits.length, updated: commits[0]?.date ?? '' };
+    return { dir, name: path.basename(dir), versions: await this.versions(dir), files: await this.listFiles(dir) };
   }
 
   async versions(dir: string): Promise<Version[]> {
-    const commits = await git.log(dir);
-    return commits.map((c, i) => {
-      const subject = c.message.split('\n')[0] ?? '';
-      const promptAt = c.message.indexOf(PROMPT_PREFIX);
-      return {
-        n: commits.length - i,
-        sha: c.sha,
-        date: c.date,
-        summary: /^v\d+:\s*(.*)$/.exec(subject)?.[1] ?? subject,
-        prompt: promptAt >= 0 ? c.message.slice(promptAt + PROMPT_PREFIX.length).trim() : '',
-      };
-    });
+    return (await new Repository(dir).log()).map(toVersion);
+  }
+
+  listFiles(dir: string): Promise<string[]> {
+    return new Repository(dir).listFiles();
   }
 
   async contextFiles(dir: string): Promise<FileContent[]> {
-    return workspace.readTextFiles(dir, await git.listFiles(dir));
+    return workspace.readTextFiles(dir, await this.listFiles(dir));
   }
 
   async apply(dir: string, changes: Changes): Promise<string[]> {
@@ -115,36 +114,38 @@ export class ProjectService {
     return [...pending.keys()];
   }
 
-  async commit(dir: string, summary: string, prompt = ''): Promise<Version | null> {
-    await git.stageAll(dir);
-    if (!(await git.hasStagedChanges(dir))) return null;
-    const n = (await this.versions(dir)).length + 1;
-    const line = summary.replace(/\s+/g, ' ').trim().slice(0, 200) || 'update';
-    await git.commit(dir, `v${n}: ${line}`, prompt ? `prompt: ${prompt}` : undefined);
-    return (await this.versions(dir))[0] ?? null;
+  async commit(dir: string, summary: string, prompt = '', kind: VersionKind = 'build'): Promise<Version | null> {
+    const line = summary.replace(/\s+/g, ' ').trim().slice(0, MAX_SUMMARY_CHARS) || 'update';
+    const stored = await new Repository(dir).commit({ kind, summary: line, prompt });
+    return stored && toVersion(stored);
   }
 
   async commitManualEdits(dir: string): Promise<Version | null> {
-    return (await git.isDirty(dir)) ? this.commit(dir, 'manual edit') : null;
+    return (await new Repository(dir).isDirty()) ? this.commit(dir, 'manual edit', '', 'manual') : null;
   }
 
-  async restore(dir: string, sha: string): Promise<Version | null> {
-    if (!SHA_RE.test(sha)) throw new UserError('Bad version id.');
-    const target = (await this.versions(dir)).find((v) => v.sha.startsWith(sha));
-    if (!target) throw new UserError('That version does not exist.');
+  async restore(dir: string, id: string): Promise<Version | null> {
+    const target = await this.findVersion(dir, id);
     await this.commitManualEdits(dir);
-    await git.restoreAll(dir, target.sha);
-    return this.commit(dir, `restore v${target.n}`);
+    await new Repository(dir).checkout(target.id);
+    return this.commit(dir, `restore v${target.n}`, '', 'restore');
   }
 
   async readFile(dir: string, rev: string, rel: string): Promise<Buffer | null> {
     const safe = workspace.safeRelPath(rel);
     if (rev === WORKING_REV) return workspace.readFile(dir, safe);
-    if (!SHA_RE.test(rev)) throw new UserError('Bad version id.');
-    return git.show(dir, rev, safe);
+    return new Repository(dir).readFile((await this.findVersion(dir, rev)).id, safe);
   }
 
-  listFiles(dir: string): Promise<string[]> {
-    return git.listFiles(dir);
+  private async findVersion(dir: string, id: string): Promise<Version> {
+    if (!OBJECT_ID_RE.test(id)) throw new UserError('Bad version id.');
+    const version = (await this.versions(dir)).find((v) => v.id === id);
+    if (!version) throw new UserError('That version does not exist.');
+    return version;
+  }
+
+  private async summary(dir: string): Promise<AppSummary> {
+    const head = await new Repository(dir).head();
+    return { name: path.basename(dir), dir, versions: head?.record.n ?? 0, updated: head?.record.createdAt ?? '' };
   }
 }

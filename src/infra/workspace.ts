@@ -3,12 +3,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { ApplyError, UserError } from '../domain/errors.ts';
 import { numbered } from '../domain/naming.ts';
-import type { FileContent } from '../domain/types.ts';
+import { META_DIR, type FileContent } from '../domain/types.ts';
 
 const MAX_CONTEXT_FILE_BYTES = 100_000;
 const MAX_CONTEXT_TOTAL_BYTES = 300_000;
 const BINARY_SNIFF_BYTES = 8000;
 const MAX_NAME_ATTEMPTS = 100;
+const RESERVED_DIRS = new Set(['.git', META_DIR]);
 
 function isInside(child: string, parent: string): boolean {
   const rel = path.relative(parent, child);
@@ -74,7 +75,7 @@ export function safeRelPath(rel: unknown): string {
   if (norm === '.' || norm === '..' || norm.startsWith('../')) {
     throw new ApplyError(`File path escapes the project folder: ${rel}`);
   }
-  if (norm.split('/')[0] === '.git') throw new ApplyError(`Not allowed to touch .git: ${rel}`);
+  if (RESERVED_DIRS.has(norm.split('/')[0] ?? '')) throw new ApplyError(`Not allowed to write there: ${rel}`);
   return norm;
 }
 
@@ -122,7 +123,7 @@ export async function readTextFiles(dir: string, rels: string[]): Promise<FileCo
   return result;
 }
 
-export async function writeFiles(dir: string, files: Map<string, string>): Promise<void> {
+export async function writeFiles(dir: string, files: Map<string, string | Buffer>): Promise<void> {
   const root = await fs.realpath(dir);
   for (const [rel, content] of files) {
     const full = path.join(dir, rel);

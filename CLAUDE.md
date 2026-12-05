@@ -40,10 +40,11 @@ Record each one as build / defer / reject, with one line of reasoning, in `READM
 ## Product rules (decided by the user)
 - **LLM:** Gemini **Flash-Lite** (`gemini-3.5-flash-lite`, cheap), always called with a **response schema** (structured JSON output). The schema is in `Design.md` §2.
 - **The user picks a workspace folder** with the native OS dialog (**Choose folder…** opens macOS `osascript` / Windows `FolderBrowserDialog` / Linux `zenity`). Each new app gets its own subfolder **named by Wishbot** from the model's title: `<workspace>/<slug>` (e.g. `~/apps/wishbot/go-live-tracker`, then `-2` on a clash). Existing apps in the workspace are listed to continue. Picking an app folder directly opens that app.
-- **Versions = git commits in that folder.** Each generate, refine, restore or manual edit becomes one commit. Restore adds a new commit and never rewrites history. Pushing or deploying is the user's own choice, like with any repo.
+- **Versions = our own content-addressed store** in `<app>/.wishbot/` (SHA-256 objects: blob → tree → version, `HEAD` ref). No git. Every build, manual edit or restore is one version; committing unchanged files creates nothing (idempotent); restore adds a new version and never rewrites history. Design: `Design.md` → Versioning. Never let the model or a preview read/write `.wishbot/`.
 - **Any language.** Wishbot can write any files. *What* it writes is decided by the system prompt in `prompts/system.md` (default: one self-contained `index.html`). Only `index.html` is previewed in the browser; other files are written and versioned but not run.
 - **The prompt is a file, not code.** `prompts/system.md` is re-read on every call, so edits apply without a restart.
 - **No personas for now.**
+- **Every LLM call is traced** (`services/trace`): model, app, request, attempt, time, tokens, $ cost, and whether the AI produced a final result (`success` / `retried` / `failed`). Stored append-only in `data/traces.jsonl` (gitignored; it holds request text, which may include PII). Prices come from `GEMINI_INPUT_USD_PER_M` / `GEMINI_OUTPUT_USD_PER_M` (default Flash-Lite list price $0.30 / $2.50 per 1M; thinking tokens billed as output). **⚙ Settings** (top right) opens the traces view.
 - **One app = one subfolder.** **+ New app** starts another one in the same workspace. If the first build of a new app fails, its folder is removed.
 - **One generation at a time.** While a job is running, block new generate/refine/new-session requests (UI disabled, server `409`).
 - **Only touch the chosen folder.** Resolve paths and refuse anything outside it (no `..`, no symlinks out).
@@ -54,8 +55,8 @@ Record each one as build / defer / reject, with one line of reasoning, in `READM
   ```
   src/
     domain/     types + errors. No imports from other layers, no I/O
-    infra/      I/O adapters: git.ts, workspace.ts (fs + path safety), llm/ (gemini, fake, schema), os/ (native folder picker)
-    services/   use cases, no HTTP: project/ (workspace, apps, versions), build/ (build, prompt, job-lock)
+    infra/      I/O adapters: store/ (object store, repository, stat cache), workspace.ts (fs + path safety), trace-store.ts (JSONL), llm/ (gemini, fake, schema), os/ (native folder picker)
+    services/   use cases, no HTTP: project/ (workspace, apps, versions), build/ (build, prompt, job-lock), trace/ (cost + summary)
     http/       server, routes/ (api, preview, static), security (CSP, host/origin guards), respond
     config.ts   env → Config
     main.ts     composition root: builds the objects and starts the server

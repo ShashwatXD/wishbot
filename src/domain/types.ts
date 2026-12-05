@@ -1,4 +1,7 @@
 export const WORKING_REV = 'work';
+export const META_DIR = '.wishbot';
+
+export type VersionKind = 'build' | 'manual' | 'restore';
 
 export interface FileContent {
   path: string;
@@ -18,7 +21,8 @@ export interface Changes {
 
 export interface Version {
   n: number;
-  sha: string;
+  id: string;
+  kind: VersionKind;
   date: string;
   summary: string;
   prompt: string;
@@ -75,11 +79,45 @@ export interface LlmResponse {
 }
 
 export interface LlmClient {
+  readonly model: string;
   generate(req: LlmRequest): Promise<LlmResponse>;
 }
 
 export type BuildEvent =
   | { type: 'status'; message: string }
   | { type: 'progress'; chars: number }
-  | { type: 'done'; dir: string; version: Version; changed: string[]; usage: LlmUsage; attempts: number }
+  | { type: 'done'; dir: string; version: Version; changed: string[]; usage: LlmUsage; costUsd: number; attempts: number }
   | { type: 'error'; message: string };
+
+export type TraceOutcome = 'success' | 'retried' | 'failed';
+
+export interface LlmTrace extends LlmUsage {
+  id: string;
+  at: string;
+  model: string;
+  app: string;
+  request: string;
+  attempt: number;
+  costUsd: number;
+  outcome: TraceOutcome;
+  error?: string;
+}
+
+export interface TraceSummary {
+  calls: number;
+  costUsd: number;
+  monthCostUsd: number;
+  builds: number;
+  finalResultRate: number;
+  avgMs: number;
+}
+
+export interface TraceOverview {
+  summary: TraceSummary;
+  traces: LlmTrace[];
+}
+
+export interface TraceStore {
+  append(trace: LlmTrace): Promise<void>;
+  list(): Promise<LlmTrace[]>;
+}

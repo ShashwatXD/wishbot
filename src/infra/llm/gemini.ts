@@ -22,6 +22,10 @@ export class GeminiClient implements LlmClient {
     this.config = config;
   }
 
+  get model(): string {
+    return this.config.model;
+  }
+
   async generate({ system, user, onProgress }: LlmRequest): Promise<LlmResponse> {
     if (!this.config.apiKey) throw new LlmError('GEMINI_API_KEY is not set. Put it in .env and restart.');
     const started = Date.now();

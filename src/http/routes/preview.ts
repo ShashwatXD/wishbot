@@ -6,7 +6,7 @@ import { mimeType } from '../mime.ts';
 import { send } from '../respond.ts';
 import { PREVIEW_CSP } from '../security.ts';
 
-const PREVIEW_ROUTE = new RegExp(`^/p/([A-Za-z0-9_-]+)/(${WORKING_REV}|[0-9a-f]{7,40})/(.*)$`);
+const PREVIEW_ROUTE = new RegExp(`^/p/([A-Za-z0-9_-]+)/(${WORKING_REV}|[0-9a-f]{64})/(.*)$`);
 const HEADERS = { 'content-security-policy': PREVIEW_CSP };
 
 const escapeHtml = (s: string) => s.replace(/[<>&"]/g, (c) => `&#${c.charCodeAt(0)};`);

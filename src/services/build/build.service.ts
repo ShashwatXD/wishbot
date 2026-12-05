@@ -1,11 +1,14 @@
+import path from 'node:path';
 import { ApplyError, LlmError } from '../../domain/errors.ts';
-import type { BuildEvent, BuildTarget, FileContent, LlmClient, LlmResult, LlmUsage } from '../../domain/types.ts';
+import type { BuildEvent, BuildTarget, FileContent, LlmClient, LlmResult, LlmUsage, TraceOutcome } from '../../domain/types.ts';
 import type { ProjectService } from '../project/project.service.ts';
+import type { TraceService } from '../trace/trace.service.ts';
 import type { PromptService } from './prompt.service.ts';
 
 const HISTORY_TURNS = 5;
 const MAX_ATTEMPTS = 2;
 const EMPTY_USAGE: LlmUsage = { ms: 0, inputTokens: 0, outputTokens: 0, thoughtTokens: 0 };
+const NEW_APP_LABEL = '(new app)';
 
 interface BuildContext {
   target: BuildTarget;
@@ -21,11 +24,13 @@ export class BuildService {
   private readonly llm: LlmClient;
   private readonly projects: ProjectService;
   private readonly prompts: PromptService;
+  private readonly traces: TraceService;
 
-  constructor(llm: LlmClient, projects: ProjectService, prompts: PromptService) {
+  constructor(llm: LlmClient, projects: ProjectService, prompts: PromptService, traces: TraceService) {
     this.llm = llm;
     this.projects = projects;
     this.prompts = prompts;
+    this.traces = traces;
   }
 
   async run(target: BuildTarget, request: string, emit: (e: BuildEvent) => void): Promise<void> {
@@ -57,28 +62,48 @@ export class BuildService {
 
   private async attempt(ctx: BuildContext, attempt: number, usageSoFar: LlmUsage, retryReason?: string): Promise<void> {
     ctx.emit({ type: 'status', message: retryReason ? 'Edits did not apply, retrying with full files…' : 'Generating…' });
-    const { result, usage } = await this.llm.generate({
-      system: ctx.system,
-      user: this.prompts.userMessage({ files: ctx.files, history: ctx.history, request: ctx.request, retryReason }),
-      request: ctx.request,
-      onProgress: (chars) => ctx.emit({ type: 'progress', chars }),
-    });
+    const started = Date.now();
+    const { result, usage } = await this.llm
+      .generate({
+        system: ctx.system,
+        user: this.prompts.userMessage({ files: ctx.files, history: ctx.history, request: ctx.request, retryReason }),
+        request: ctx.request,
+        onProgress: (chars) => ctx.emit({ type: 'progress', chars }),
+      })
+      .catch(async (err: Error) => {
+        await this.trace(ctx, attempt, { ...EMPTY_USAGE, ms: Date.now() - started }, 'failed', err.message);
+        throw err;
+      });
     const total = addUsage(usageSoFar, usage);
 
     try {
       const dir = await this.projectDir(ctx, result);
       const changed = await this.projects.apply(dir, result);
       if (!changed.length) throw new ApplyError('the answer contained no file changes.');
+      const costUsd = this.traces.cost(total);
       const version = await this.projects.commit(dir, result.summary, ctx.request);
       if (!version) throw new LlmError('The model returned files identical to the current ones. Nothing changed.');
-      console.log(
-        `[build] v${version.n} ${dir} ${total.ms}ms in=${total.inputTokens} out=${total.outputTokens} think=${total.thoughtTokens} attempts=${attempt}`,
-      );
-      ctx.emit({ type: 'done', dir, version, changed, usage: total, attempts: attempt });
+      await this.trace(ctx, attempt, usage, 'success');
+      ctx.emit({ type: 'done', dir, version, changed, usage: total, costUsd, attempts: attempt });
     } catch (err) {
-      if (!(err instanceof ApplyError) || attempt >= MAX_ATTEMPTS) throw err;
+      const retry = err instanceof ApplyError && attempt < MAX_ATTEMPTS;
+      await this.trace(ctx, attempt, usage, retry ? 'retried' : 'failed', (err as Error).message);
+      if (!retry) throw err;
       await this.attempt(ctx, attempt + 1, total, err.message);
     }
+  }
+
+  private trace(ctx: BuildContext, attempt: number, usage: LlmUsage, outcome: TraceOutcome, error?: string): Promise<void> {
+    const dir = ctx.target.kind === 'existing' ? ctx.target.dir : ctx.created;
+    return this.traces.record({
+      ...usage,
+      model: this.llm.model,
+      app: dir ? path.basename(dir) : NEW_APP_LABEL,
+      request: ctx.request,
+      attempt,
+      outcome,
+      error,
+    });
   }
 
   private async projectDir(ctx: BuildContext, result: LlmResult): Promise<string> {

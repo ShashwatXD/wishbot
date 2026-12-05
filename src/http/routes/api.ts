@@ -4,6 +4,7 @@ import type { BuildEvent, BuildTarget, FolderPicker } from '../../domain/types.t
 import type { BuildService } from '../../services/build/build.service.ts';
 import type { JobLock } from '../../services/build/job-lock.ts';
 import type { ProjectService } from '../../services/project/project.service.ts';
+import type { TraceService } from '../../services/trace/trace.service.ts';
 import { openEventStream, readJson, sendJson } from '../respond.ts';
 import { isSameOrigin } from '../security.ts';
 
@@ -12,6 +13,7 @@ const MAX_PROMPT_CHARS = 4000;
 export interface ApiDeps {
   projects: ProjectService;
   builds: BuildService;
+  traces: TraceService;
   lock: JobLock;
   picker: FolderPicker;
 }
@@ -19,7 +21,7 @@ export interface ApiDeps {
 type Body = Record<string, unknown>;
 type Handler = (body: Body, res: http.ServerResponse) => Promise<unknown>;
 
-export function createApiRoutes({ projects, builds, lock, picker }: ApiDeps) {
+export function createApiRoutes({ projects, builds, traces, lock, picker }: ApiDeps) {
   async function target(body: Body): Promise<BuildTarget> {
     if (body.dir) return { kind: 'existing', dir: projects.resolveDir(body.dir) };
     return { kind: 'new', parent: await projects.resolveWorkspace(body.parent) };
@@ -49,9 +51,10 @@ export function createApiRoutes({ projects, builds, lock, picker }: ApiDeps) {
     '/api/restore': (body) =>
       lock.run(async () => {
         const dir = projects.resolveDir(body.dir);
-        await projects.restore(dir, String(body.sha ?? ''));
+        await projects.restore(dir, String(body.id ?? ''));
         return projects.state(dir);
       }),
+    '/api/traces': () => traces.overview(),
     '/api/generate': generate,
   };
 
