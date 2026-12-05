@@ -3,7 +3,8 @@ import type http from 'node:http';
 export const BUILDER_CSP = [
   "default-src 'self'",
   "script-src 'self'",
-  "style-src 'self'",
+  "style-src 'self' https://fonts.googleapis.com",
+  "font-src https://fonts.gstatic.com",
   "img-src 'self' data:",
   "connect-src 'self'",
   "frame-src 'self'",

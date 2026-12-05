@@ -4,10 +4,31 @@ const SSE_DATA = 'data:';
 
 export interface Version {
   n: number;
-  sha: string;
+  id: string;
+  kind: 'build' | 'manual' | 'restore';
   date: string;
   summary: string;
   prompt: string;
+  stats?: BuildStats;
+  notes?: string[];
+}
+
+export interface Skill {
+  id: string;
+  name: string;
+  tagline: string;
+  description: string;
+}
+
+export interface BuildStats {
+  skill: string;
+  model: string;
+  contextFiles: number;
+  changed: string[];
+  ms: number;
+  outputTokens: number;
+  costUsd: number;
+  attempts: number;
 }
 
 export interface ProjectState {
@@ -32,10 +53,31 @@ export interface WorkspaceState {
 
 export type BuildTarget = { dir: string } | { parent: string };
 
+export interface LlmTrace {
+  id: string;
+  at: string;
+  model: string;
+  app: string;
+  request: string;
+  attempt: number;
+  ms: number;
+  inputTokens: number;
+  outputTokens: number;
+  thoughtTokens: number;
+  costUsd: number;
+  outcome: 'success' | 'retried' | 'failed';
+  error?: string;
+}
+
+export interface TraceOverview {
+  summary: { calls: number; costUsd: number; monthCostUsd: number; builds: number; finalResultRate: number; avgMs: number };
+  traces: LlmTrace[];
+}
+
 export type BuildEvent =
   | { type: 'status'; message: string }
   | { type: 'progress'; chars: number }
-  | { type: 'done'; dir: string; version: Version; usage: { ms: number; outputTokens: number }; attempts: number }
+  | { type: 'done'; dir: string; version: Version; changed: string[]; usage: { ms: number; outputTokens: number }; costUsd: number; attempts: number }
   | { type: 'error'; message: string };
 
 async function post<T>(route: string, body: unknown): Promise<T> {
@@ -52,13 +94,26 @@ async function post<T>(route: string, body: unknown): Promise<T> {
 export const pickFolder = () => post<{ dir: string | null }>('/api/pick-folder', {});
 export const loadWorkspace = (dir: string) => post<WorkspaceState>('/api/workspace', { dir });
 export const openProject = (dir: string) => post<ProjectState>('/api/open', { dir });
-export const restoreVersion = (dir: string, sha: string) => post<ProjectState>('/api/restore', { dir, sha });
+export interface SettingsSnapshot {
+  model: string;
+  fake: boolean;
+  keyUrl: string;
+  key: { source: 'app' | 'env' | null; hint: string; inEnv: boolean };
+}
 
-export async function generate(target: BuildTarget, prompt: string, onEvent: (e: BuildEvent) => void): Promise<void> {
+export const getSettings = () => post<SettingsSnapshot>('/api/settings', {});
+export const saveKey = (key: string) => post<SettingsSnapshot & { verified: boolean }>('/api/settings/key', { key });
+export const removeKey = () => post<SettingsSnapshot>('/api/settings/key/remove', {});
+export const getSkills = () => post<Skill[]>('/api/skills', {});
+export const getTraces = () => post<TraceOverview>('/api/traces', {});
+export const openInEditor = (dir: string, file: string) => post<{ ok: true }>('/api/open-editor', { dir, file });
+export const restoreVersion = (dir: string, id: string) => post<ProjectState>('/api/restore', { dir, id });
+
+export async function generate(target: BuildTarget, prompt: string, skill: string, onEvent: (e: BuildEvent) => void): Promise<void> {
   const res = await fetch('/api/generate', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ ...target, prompt }),
+    body: JSON.stringify({ ...target, prompt, skill }),
   });
   if (!res.ok || !res.body) {
     const data = (await res.json().catch(() => ({}))) as { error?: string };

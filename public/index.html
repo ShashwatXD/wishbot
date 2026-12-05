@@ -4,38 +4,96 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Wishbot</title>
-  <link rel="stylesheet" href="/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/components/chat.css">
+  <link rel="stylesheet" href="/css/components/panel.css">
+  <link rel="stylesheet" href="/css/motion.css">
   <script type="module" src="/js/main.js"></script>
 </head>
 <body>
-  <header>
-    <h1>Wishbot</h1>
-    <button id="pick" type="button">Choose folder…</button>
-    <span id="workspace" class="muted">No folder chosen</span>
-  </header>
-  <main>
-    <aside>
-      <section id="apps-section" hidden>
-        <div class="section-head"><strong>Apps</strong><button id="new-app" type="button" class="link">+ New app</button></div>
-        <ul id="apps"></ul>
-      </section>
-      <div id="project" class="muted">Choose a folder to keep your apps in.</div>
-      <ol id="versions"></ol>
-      <form id="prompt-form">
-        <textarea id="prompt" rows="4" disabled></textarea>
-        <div class="row">
-          <span id="status" class="muted"></span>
-          <button id="send" type="submit" disabled>Generate</button>
+  <nav class="sidebar" aria-label="Workspace">
+    <div class="sidebar-head">
+      <span class="brand"><span class="brand-mark" aria-hidden="true"></span>Wishbot</span>
+      <a id="settings" href="/settings" class="icon-button" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Workspace</div>
+      <button id="pick" type="button" class="nav-item"><span id="workspace" class="nav-text">Choose folder</span></button>
+    </div>
+    <div id="apps-section" class="nav-group" hidden>
+      <div class="nav-label">Apps<button id="new-app" type="button" class="icon-button small" aria-label="New app" title="New app"></button></div>
+      <ul id="apps" class="nav-list"></ul>
+    </div>
+    <div id="versions-section" class="nav-group grow" hidden>
+      <div class="nav-label">Versions</div>
+      <ol id="versions" class="nav-list"></ol>
+    </div>
+  </nav>
+
+  <main class="chat">
+    <header class="chat-head"><span id="chat-title">Wishbot</span></header>
+    <div id="log" class="log"></div>
+    <form id="prompt-form" class="composer">
+      <div class="composer-shell">
+        <div class="composer-top"><span id="target" class="target-chip"></span><span id="status" class="status"></span></div>
+        <div class="composer-box">
+          <textarea id="prompt" rows="2" aria-label="Describe the app or a change" disabled></textarea>
+          <div class="composer-row">
+            <button id="composer-new" type="button" class="icon-button" aria-label="New app" title="New app"></button>
+            <span class="spacer"></span>
+            <button id="skill-button" type="button" class="skill-button" popovertarget="skill-menu" aria-label="Choose an assistant" title="Choose an assistant"></button>
+            <button id="send" type="submit" class="send" aria-label="Generate" title="Generate (⌘↵)" disabled></button>
+          </div>
         </div>
-      </form>
-    </aside>
-    <section class="preview">
-      <div class="preview-bar">
-        <span id="preview-label" class="muted">No preview yet</span>
-        <a id="open-tab" target="_blank" rel="noopener noreferrer" hidden>Open in new tab ↗</a>
       </div>
-      <iframe id="frame" title="Generated app preview" sandbox="allow-scripts allow-forms allow-modals" referrerpolicy="no-referrer"></iframe>
-    </section>
+    </form>
+    <div id="skill-menu" class="menu skill-menu" popover>
+      <div class="skill-head"><span>Your assistants</span><span class="muted">Pick who works on this change.</span></div>
+      <div id="skill-list" role="listbox" aria-label="Assistants"></div>
+    </div>
   </main>
+
+  <div id="resizer" class="resizer" role="separator" aria-orientation="vertical" aria-label="Resize chat and preview" title="Drag to resize · double-click to reset" tabindex="0"></div>
+
+  <aside class="panel">
+    <section class="card preview-card">
+      <div class="card-head">
+        <div class="tabs" role="tablist" aria-label="View">
+          <button id="tab-preview" type="button" class="tab" role="tab" data-tab="preview"><span>Preview</span></button>
+          <button id="tab-code" type="button" class="tab" role="tab" data-tab="code"><span>Code</span></button>
+        </div>
+        <span id="preview-label" class="muted head-label"></span>
+        <div id="devices" class="segmented" role="group" aria-label="Device">
+          <button id="device-desktop" type="button" class="icon-button" data-device="desktop" aria-label="Desktop" title="Desktop"></button>
+          <button id="device-mobile" type="button" class="icon-button" data-device="mobile" aria-label="Mobile" title="Mobile (390px)"></button>
+        </div>
+        <button id="open-menu-button" type="button" class="icon-button" popovertarget="open-menu" aria-label="Open" title="Open" hidden></button>
+      </div>
+      <div id="open-menu" class="menu" popover>
+        <a id="open-tab" class="menu-item" target="_blank" rel="noopener noreferrer">Open in new tab</a>
+        <button id="open-editor" type="button" class="menu-item">Open in VS Code</button>
+      </div>
+      <div id="stage" class="stage">
+        <iframe id="frame" title="Generated app preview" sandbox="allow-scripts allow-forms allow-modals" referrerpolicy="no-referrer"></iframe>
+      </div>
+      <div id="code-view" class="code-view" hidden>
+        <div id="code-file" class="code-file"></div>
+        <pre id="code" class="code" tabindex="0"></pre>
+      </div>
+    </section>
+    <section id="files-card" class="card" hidden>
+      <div class="card-head"><span>Files</span></div>
+      <ul id="files" class="file-list"></ul>
+    </section>
+  </aside>
+
+  <div id="app-peek" class="peek" aria-hidden="true">
+    <div class="peek-frame"><iframe id="peek-frame" title="App preview" sandbox="allow-scripts" referrerpolicy="no-referrer" tabindex="-1"></iframe></div>
+    <div class="peek-meta"><span id="peek-name"></span><span id="peek-info" class="muted"></span></div>
+  </div>
 </body>
 </html>

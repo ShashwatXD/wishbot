@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Settings · Wishbot</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/components/chat.css">
+  <link rel="stylesheet" href="/css/components/traces.css">
+  <link rel="stylesheet" href="/css/components/settings.css">
+  <script type="module" src="/js/settings/main.js"></script>
+</head>
+<body class="page">
+  <header class="page-head">
+    <a class="back" href="/">← Back to builder</a>
+    <span class="brand"><span class="brand-mark" aria-hidden="true"></span>Wishbot</span>
+  </header>
+  <main class="settings">
+    <h1>Settings</h1>
+
+    <section class="card settings-card">
+      <div class="settings-title">
+        <div><h2>Gemini API key</h2><p class="muted">Used for every build. A key added here overrides <code>GEMINI_API_KEY</code> in <code>.env</code>; remove it to fall back to <code>.env</code>.</p></div>
+        <span id="key-source" class="chip"></span>
+      </div>
+      <form id="key-form" class="key-form" autocomplete="off">
+        <label class="field">
+          <span>API key</span>
+          <input id="key" type="password" spellcheck="false" autocomplete="off" aria-describedby="key-help">
+        </label>
+        <div class="key-actions">
+          <button id="save" type="submit" class="primary" disabled>Save key</button>
+          <button id="remove" type="button" class="text-button" hidden>Remove key</button>
+          <span class="spacer"></span>
+          <a id="get-key" target="_blank" rel="noopener noreferrer">Get a Gemini key ↗</a>
+        </div>
+        <p id="key-help" class="muted small">Stored only on this machine in <code>data/settings.json</code> (owner-only, gitignored). It is checked with Gemini before saving and never sent back to the browser.</p>
+        <p id="key-message" class="form-message" role="status"></p>
+      </form>
+      <div class="model-line"><span class="muted">Model</span><span id="model" class="mono"></span></div>
+    </section>
+
+    <section class="settings-section">
+      <h2>Traces</h2>
+      <p class="muted">Every LLM call: time, tokens, cost and whether it produced a final result.</p>
+      <div id="trace-summary" class="trace-summary"></div>
+      <div class="data-table">
+        <table>
+          <thead><tr><th>Time</th><th>App</th><th>Request</th><th>Try</th><th>Model</th><th>Time</th><th>Tokens in / out</th><th>Cost</th><th>Result</th></tr></thead>
+          <tbody id="trace-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

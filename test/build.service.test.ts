@@ -50,6 +50,7 @@ test('generate, refine, and retry with full files when an edit fails', async () 
   const retried = third.at(-1);
   assert.ok(third.some((e) => e.type === 'status' && e.message.includes('manual edits')));
   assert.ok(retried?.type === 'done' && retried.attempts === 2 && retried.version.n === 4);
+  assert.deepEqual(retried.version.stats, { ...retried.version.stats, model: 'fake', contextFiles: 1, changed: ['index.html'], attempts: 2 });
 
   assert.deepEqual(saved.map((t) => t.outcome), ['success', 'success', 'retried', 'success']);
   assert.deepEqual(saved.map((t) => t.app), ['fake-page', 'fake-page', 'fake-page', 'fake-page']);

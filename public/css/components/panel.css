@@ -1,0 +1,48 @@
+.file-list { list-style: none; margin: 0; padding: 0 8px 8px; max-height: 22vh; overflow-y: auto; }
+.file-list li { margin-top: 6px; }
+.tabs, .segmented { position: relative; display: flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--border-strong); border-radius: var(--pill); background: var(--bg); }
+.tab { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 9px; border: 1px solid transparent; border-radius: var(--pill); background: none; color: var(--text-2); font-weight: 500; }
+.tab:hover { color: var(--text); }
+.tab { transition: color var(--duration) var(--ease), padding var(--duration) var(--ease); }
+.tab span { max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; transition: max-width var(--duration) var(--ease), opacity var(--duration) var(--ease); }
+.tab[aria-selected="true"] { padding: 0 14px 0 11px; color: var(--accent); }
+.tab[aria-selected="true"] span { max-width: 80px; opacity: 1; }
+.tab:not([aria-selected="true"]) { gap: 0; }
+.segmented .icon-button { position: relative; z-index: 1; width: 28px; height: 28px; border-radius: var(--pill); transition: color var(--duration) var(--ease); }
+.segmented .icon-button[aria-pressed="true"], .segmented .icon-button[aria-pressed="true"]:hover { background: none; color: var(--text); }
+.head-label { flex: 1; min-width: 0; font-weight: 400; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.menu { position: fixed; inset: auto; margin: 0; min-width: 190px; padding: 6px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--card-raised); color: var(--text); }
+.menu-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font-size: 13.5px; text-decoration: none; text-align: left; }
+.menu-item:hover { background: var(--hover); }
+
+.stage { flex: 1; display: flex; justify-content: center; min-height: 0; border-top: 1px solid var(--border); transition: padding var(--duration) var(--ease), background-color var(--duration) var(--ease); }
+.stage.mobile { padding: 16px; background: var(--bg); }
+.stage iframe { flex: none; transition: width var(--duration) var(--ease), border-radius var(--duration) var(--ease); }
+.stage.mobile iframe { width: min(var(--phone-width), 100%); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); }
+.code-view { flex: 1; display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--border); }
+.code-file { padding: 8px 16px; color: var(--text-2); font: 12px/1.6 var(--mono); border-bottom: 1px solid var(--border); }
+.code { flex: 1; margin: 0; overflow: auto; padding: 12px 0; font: 12.5px/1.6 var(--mono); color: var(--text); counter-reset: line; tab-size: 2; }
+.code .line { display: block; padding: 0 16px 0 0; white-space: pre; }
+.code .line::before { counter-increment: line; content: counter(line); display: inline-block; width: 48px; padding-right: 16px; text-align: right; color: var(--text-3); user-select: none; }
+.file-list button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 1px solid transparent; border-radius: var(--radius-sm); background: var(--card-raised); color: var(--text-2); font-size: 13px; text-align: left; }
+.file-list button:hover { color: var(--text); }
+.file-list button.active { border-color: var(--accent); color: var(--text); }
+.stage { position: relative; }
+.stage.loading::after { content: ""; position: absolute; inset: 0; background: var(--backdrop); }
+.stage.loading::before { content: ""; position: absolute; z-index: 1; top: 50%; left: 50%; width: 28px; height: 28px; margin: -14px; border: 3px solid var(--accent-soft); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; }
+.thumb { position: absolute; top: 3px; bottom: 3px; left: 0; border-radius: var(--pill); pointer-events: none; }
+.animated > .thumb { transition: transform var(--duration) var(--ease), width var(--duration) var(--ease); }
+.tabs > .thumb { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.segmented > .thumb { background: var(--card-raised); }
+.stage:not([hidden]), .code-view:not([hidden]) { animation: fade-in var(--duration) var(--ease); }
+@keyframes fade-in { from { opacity: 0; transform: translateY(4px); } }
+.peek { position: fixed; z-index: 30; width: var(--peek-width); border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--card-raised); overflow: hidden; pointer-events: none; opacity: 0; visibility: hidden; transform: translateX(-4px) scale(.98); transform-origin: left center; transition: opacity var(--duration-fast) var(--ease), transform var(--duration-fast) var(--ease), visibility var(--duration-fast); }
+.peek.open { opacity: 1; visibility: visible; transform: none; }
+.peek-frame { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--canvas); }
+.peek-frame iframe { width: 400%; height: 400%; border: 0; transform: scale(.25); transform-origin: 0 0; transition: opacity var(--duration) var(--ease); }
+.peek.loading .peek-frame iframe { opacity: 0; }
+.peek.loading .peek-frame::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--card) 30%, var(--hover) 50%, var(--card) 70%) 0 0 / 200% 100%; animation: shimmer 1.4s linear infinite; }
+.peek-meta { display: flex; justify-content: space-between; gap: 10px; padding: 9px 12px; border-top: 1px solid var(--border); font-size: 13px; }
+.peek-meta span:first-child { font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.peek-meta .muted { flex: none; }

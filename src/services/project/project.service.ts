@@ -4,6 +4,7 @@ import { slugify } from '../../domain/naming.ts';
 import {
   WORKING_REV,
   type AppSummary,
+  type BuildStats,
   type Changes,
   type FileContent,
   type ProjectState,
@@ -25,6 +26,8 @@ const toVersion = ({ id, record }: StoredVersion): Version => ({
   date: record.createdAt,
   summary: record.summary,
   prompt: record.prompt,
+  ...(record.stats && { stats: record.stats }),
+  ...(record.notes?.length && { notes: record.notes }),
 });
 
 export class ProjectService {
@@ -114,9 +117,9 @@ export class ProjectService {
     return [...pending.keys()];
   }
 
-  async commit(dir: string, summary: string, prompt = '', kind: VersionKind = 'build'): Promise<Version | null> {
+  async commit(dir: string, summary: string, prompt = '', kind: VersionKind = 'build', stats?: BuildStats, notes: string[] = []): Promise<Version | null> {
     const line = summary.replace(/\s+/g, ' ').trim().slice(0, MAX_SUMMARY_CHARS) || 'update';
-    const stored = await new Repository(dir).commit({ kind, summary: line, prompt });
+    const stored = await new Repository(dir).commit({ kind, summary: line, prompt, ...(stats && { stats }), ...(notes.length && { notes }) });
     return stored && toVersion(stored);
   }
 
@@ -129,6 +132,11 @@ export class ProjectService {
     await this.commitManualEdits(dir);
     await new Repository(dir).checkout(target.id);
     return this.commit(dir, `restore v${target.n}`, '', 'restore');
+  }
+
+  async filePath(dir: string, rel: string): Promise<string> {
+    if (!(await Repository.isRepo(dir))) throw new UserError(`${dir} is not a Wishbot app folder.`);
+    return path.join(dir, workspace.safeRelPath(rel));
   }
 
   async readFile(dir: string, rev: string, rel: string): Promise<Buffer | null> {

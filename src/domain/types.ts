@@ -19,6 +19,26 @@ export interface Changes {
   edits?: FileEdit[];
 }
 
+export const DEFAULT_SKILL = 'builder';
+
+export interface Skill {
+  id: string;
+  name: string;
+  tagline: string;
+  description: string;
+}
+
+export interface BuildStats {
+  skill: string;
+  model: string;
+  contextFiles: number;
+  changed: string[];
+  ms: number;
+  outputTokens: number;
+  costUsd: number;
+  attempts: number;
+}
+
 export interface Version {
   n: number;
   id: string;
@@ -26,6 +46,8 @@ export interface Version {
   date: string;
   summary: string;
   prompt: string;
+  stats?: BuildStats;
+  notes?: string[];
 }
 
 export interface ProjectState {
@@ -54,9 +76,40 @@ export interface FolderPicker {
   pick(): Promise<string | null>;
 }
 
+export type KeyCheck = 'valid' | 'invalid' | 'unknown';
+
+export interface KeySource {
+  apiKey(): string;
+}
+
+export interface KeyVerifier {
+  verify(key: string): Promise<KeyCheck>;
+}
+
+export interface StoredSettings {
+  geminiApiKey?: string;
+}
+
+export interface SettingsStore {
+  load(): Promise<StoredSettings>;
+  save(settings: StoredSettings): Promise<void>;
+}
+
+export interface SettingsSnapshot {
+  model: string;
+  fake: boolean;
+  keyUrl: string;
+  key: { source: 'app' | 'env' | null; hint: string; inEnv: boolean };
+}
+
+export interface EditorLauncher {
+  open(dir: string, file: string): Promise<void>;
+}
+
 export interface LlmResult extends Changes {
   title?: string;
   summary: string;
+  notes?: string[];
 }
 
 export interface LlmUsage {

@@ -25,19 +25,22 @@ export interface Config {
   publicDir: string;
   promptsDir: string;
   tracesFile: string;
+  settingsFile: string;
   llm: LlmConfig;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const thinking = env.GEMINI_THINKING_BUDGET?.trim();
+  const dataDir = env.WISHBOT_DATA_DIR?.trim() || path.join(rootDir, 'data');
   return {
     host: HOST,
     port: Number(env.PORT) || DEFAULT_PORT,
     rootDir,
     publicDir: path.join(rootDir, 'public'),
     promptsDir: path.join(rootDir, 'prompts'),
-    tracesFile: path.join(env.WISHBOT_DATA_DIR?.trim() || path.join(rootDir, 'data'), 'traces.jsonl'),
+    tracesFile: path.join(dataDir, 'traces.jsonl'),
+    settingsFile: path.join(dataDir, 'settings.json'),
     llm: {
       fake: env.WISHBOT_FAKE_LLM === '1',
       apiKey: env.GEMINI_API_KEY?.trim() ?? '',

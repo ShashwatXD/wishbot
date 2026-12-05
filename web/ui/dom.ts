@@ -6,26 +6,55 @@ export const dom = {
   appsSection: $<HTMLElement>('#apps-section'),
   apps: $<HTMLUListElement>('#apps'),
   newApp: $<HTMLButtonElement>('#new-app'),
-  project: $<HTMLDivElement>('#project'),
+  versionsSection: $<HTMLElement>('#versions-section'),
   versions: $<HTMLOListElement>('#versions'),
+  chatTitle: $<HTMLSpanElement>('#chat-title'),
+  log: $<HTMLDivElement>('#log'),
   promptForm: $<HTMLFormElement>('#prompt-form'),
+  target: $<HTMLSpanElement>('#target'),
   prompt: $<HTMLTextAreaElement>('#prompt'),
   send: $<HTMLButtonElement>('#send'),
+  composerNew: $<HTMLButtonElement>('#composer-new'),
+  skillButton: $<HTMLButtonElement>('#skill-button'),
+  skillMenu: $<HTMLDivElement>('#skill-menu'),
+  skillList: $<HTMLDivElement>('#skill-list'),
   status: $<HTMLSpanElement>('#status'),
-  frame: $<HTMLIFrameElement>('#frame'),
-  previewLabel: $<HTMLSpanElement>('#preview-label'),
+  sidebar: $<HTMLElement>('.sidebar'),
+  chat: $<HTMLElement>('.chat'),
+  resizer: $<HTMLDivElement>('#resizer'),
+  tabPreview: $<HTMLButtonElement>('#tab-preview'),
+  tabCode: $<HTMLButtonElement>('#tab-code'),
+  devices: $<HTMLDivElement>('#devices'),
+  deviceDesktop: $<HTMLButtonElement>('#device-desktop'),
+  deviceMobile: $<HTMLButtonElement>('#device-mobile'),
+  openMenuButton: $<HTMLButtonElement>('#open-menu-button'),
+  openMenu: $<HTMLDivElement>('#open-menu'),
   openTab: $<HTMLAnchorElement>('#open-tab'),
+  openEditor: $<HTMLButtonElement>('#open-editor'),
+  stage: $<HTMLDivElement>('#stage'),
+  frame: $<HTMLIFrameElement>('#frame'),
+  codeView: $<HTMLDivElement>('#code-view'),
+  codeFile: $<HTMLDivElement>('#code-file'),
+  code: $<HTMLPreElement>('#code'),
+  previewLabel: $<HTMLSpanElement>('#preview-label'),
+  filesCard: $<HTMLElement>('#files-card'),
+  files: $<HTMLUListElement>('#files'),
 };
 
 export function setStatus(text: string, isError = false): void {
   dom.status.textContent = text;
-  dom.status.className = isError ? 'error' : 'muted';
+  dom.status.classList.toggle('error', isError);
 }
 
-export function linkButton(label: string, onClick: () => void): HTMLButtonElement {
-  const btn = document.createElement('button');
-  btn.className = 'link';
-  btn.textContent = label;
+export function replay(el: HTMLElement, className: string): void {
+  el.classList.remove(className);
+  void el.offsetWidth;
+  el.classList.add(className);
+}
+
+export function textButton(label: string, onClick: () => void): HTMLButtonElement {
+  const btn = element('button', 'text-button', label);
+  btn.type = 'button';
   btn.onclick = onClick;
   return btn;
 }

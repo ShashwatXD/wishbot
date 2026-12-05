@@ -1,0 +1,59 @@
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: grid; grid-template-columns: var(--sidebar) var(--chat-width) 9px minmax(var(--panel-min), 1fr); background: var(--bg); color: var(--text); font: 400 14px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+svg { flex: none; }
+.muted { color: var(--text-2); }
+
+.icon-button { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-2); }
+.icon-button:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.icon-button.small { width: 22px; height: 22px; }
+.button { border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--card-raised); padding: 6px 12px; }
+.button:hover { background: var(--hover); }
+.text-button { border: 0; background: none; padding: 0; color: var(--text-2); font-size: 13px; }
+.text-button:hover:not(:disabled) { color: var(--text); }
+.primary { border: 0; border-radius: var(--radius-sm); background: var(--inverse); color: var(--on-inverse); padding: 8px 16px; font-weight: 500; }
+
+.sidebar { display: flex; flex-direction: column; gap: 18px; min-height: 0; padding: 14px 10px; background: var(--sidebar-bg); border-right: 1px solid var(--border); }
+.sidebar-head { display: flex; align-items: center; justify-content: space-between; padding: 0 6px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; }
+.brand-mark, .avatar { border-radius: 5px; background: linear-gradient(135deg, var(--accent), var(--success)); }
+.brand-mark { width: 18px; height: 18px; }
+.nav-group { display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+.nav-group.grow { flex: 1; }
+.nav-label { display: flex; align-items: center; justify-content: space-between; padding: 0 8px 6px; color: var(--text-3); font-size: 11.5px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; }
+.nav-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
+.nav-item { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 7px 8px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-2); text-align: left; }
+.nav-item:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.nav-item.active { background: var(--card-raised); color: var(--text); }
+.nav-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nav-meta { color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.panel { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; padding: 12px; }
+.card { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); overflow: hidden; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 10px 10px 16px; font-weight: 600; min-height: 50px; }
+.card-head .muted { font-weight: 400; font-size: 13px; margin-left: 6px; }
+.preview-card { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+iframe { flex: 1; width: 100%; height: 100%; border: 0; background: var(--canvas); }
+
+@media (max-width: 1100px) {
+  body { grid-template-columns: 220px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 60vh; overflow-y: auto; }
+  .resizer { display: none; }
+  .sidebar { grid-row: span 2; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+iframe:not([src]) { background: none; }
+
+.resizer { position: relative; cursor: col-resize; touch-action: none; }
+.resizer::before { content: ""; position: absolute; inset: 0 4px; background: var(--border); transition: background .15s ease; }
+.resizer:hover::before, .resizer:focus-visible::before, body.resizing .resizer::before { background: var(--accent); }
+body.resizing { cursor: col-resize; user-select: none; }
+body.resizing iframe { pointer-events: none; }
+
+.spinner { width: 11px; height: 11px; border: 2px solid var(--accent-soft); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+body { transition: grid-template-columns var(--duration) var(--ease); }
+body.resizing { transition: none; }

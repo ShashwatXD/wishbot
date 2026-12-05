@@ -6,6 +6,7 @@ export const RESPONSE_SCHEMA = {
   properties: {
     title: { type: 'STRING' },
     summary: { type: 'STRING' },
+    notes: { type: 'ARRAY', items: { type: 'STRING' } },
     edits: {
       type: 'ARRAY',
       items: {
@@ -24,7 +25,7 @@ export const RESPONSE_SCHEMA = {
     },
   },
   required: ['summary'],
-  propertyOrdering: ['title', 'summary', 'edits', 'files'],
+  propertyOrdering: ['title', 'summary', 'notes', 'edits', 'files'],
 } as const;
 
 function parseJson(text: string): unknown {

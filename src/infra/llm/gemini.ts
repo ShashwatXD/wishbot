@@ -1,6 +1,6 @@
 import type { LlmConfig } from '../../config.ts';
 import { LlmError } from '../../domain/errors.ts';
-import type { LlmClient, LlmRequest, LlmResponse, LlmUsage } from '../../domain/types.ts';
+import type { KeyCheck, KeySource, KeyVerifier, LlmClient, LlmRequest, LlmResponse, LlmUsage } from '../../domain/types.ts';
 import { parseResult, RESPONSE_SCHEMA } from './schema.ts';
 
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -15,11 +15,36 @@ interface GeminiChunk {
   error?: { message?: string };
 }
 
+const VERIFY_TIMEOUT_MS = 10_000;
+const REJECTED = new Set([400, 401, 403]);
+
+export class GeminiKeyVerifier implements KeyVerifier {
+  private readonly model: string;
+
+  constructor(model: string) {
+    this.model = model;
+  }
+
+  async verify(key: string): Promise<KeyCheck> {
+    try {
+      const res = await fetch(`${API_BASE}/${encodeURIComponent(this.model)}`, {
+        headers: { 'x-goog-api-key': key },
+        signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),
+      });
+      return res.ok ? 'valid' : REJECTED.has(res.status) ? 'invalid' : 'unknown';
+    } catch {
+      return 'unknown';
+    }
+  }
+}
+
 export class GeminiClient implements LlmClient {
   private readonly config: LlmConfig;
+  private readonly keys: KeySource;
 
-  constructor(config: LlmConfig) {
+  constructor(config: LlmConfig, keys: KeySource) {
     this.config = config;
+    this.keys = keys;
   }
 
   get model(): string {
@@ -27,7 +52,7 @@ export class GeminiClient implements LlmClient {
   }
 
   async generate({ system, user, onProgress }: LlmRequest): Promise<LlmResponse> {
-    if (!this.config.apiKey) throw new LlmError('GEMINI_API_KEY is not set. Put it in .env and restart.');
+    if (!this.keys.apiKey()) throw new LlmError('No Gemini API key yet. Add one in Settings, or set GEMINI_API_KEY in .env.');
     const started = Date.now();
     const res = await this.post(system, user);
 
@@ -56,7 +81,7 @@ export class GeminiClient implements LlmClient {
     const url = `${API_BASE}/${encodeURIComponent(this.config.model)}:streamGenerateContent?alt=sse`;
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': this.config.apiKey },
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': this.keys.apiKey() },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: 'user', parts: [{ text: user }] }],

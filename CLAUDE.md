@@ -71,4 +71,5 @@ Record each one as build / defer / reject, with one line of reasoning, in `READM
 - **Security invariants (do not weaken):** generated files are served only under `/p/…` with the `PREVIEW_CSP` (`sandbox` + `connect-src 'none'`); the iframe never gets `allow-same-origin`; `/api` POSTs require `Origin` = the builder and a known `Host`; every model-supplied path goes through `safeRelPath` and the realpath check.
 
 ## Design
+- [`DESIGN-SYSTEM.md`](DESIGN-SYSTEM.md): how the builder UI looks (dark agent workspace). Single source of truth for UI; values live only in `public/css/tokens.css`.
 - [`Design.md`](Design.md): system design and flows. Read it before writing code. Where it conflicts with this file, `Design.md` wins.

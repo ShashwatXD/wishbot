@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { ApplyError, LlmError } from '../../domain/errors.ts';
-import type { BuildEvent, BuildTarget, FileContent, LlmClient, LlmResult, LlmUsage, TraceOutcome } from '../../domain/types.ts';
+import { DEFAULT_SKILL, type BuildEvent, type BuildTarget, type FileContent, type LlmClient, type LlmResult, type LlmUsage, type TraceOutcome } from '../../domain/types.ts';
 import type { ProjectService } from '../project/project.service.ts';
 import type { TraceService } from '../trace/trace.service.ts';
 import type { PromptService } from './prompt.service.ts';
@@ -9,10 +9,19 @@ const HISTORY_TURNS = 5;
 const MAX_ATTEMPTS = 2;
 const EMPTY_USAGE: LlmUsage = { ms: 0, inputTokens: 0, outputTokens: 0, thoughtTokens: 0 };
 const NEW_APP_LABEL = '(new app)';
+const MAX_NOTES = 3;
+const MAX_NOTE_CHARS = 300;
+
+const cleanNotes = (notes: unknown): string[] =>
+  (Array.isArray(notes) ? notes : [])
+    .filter((n): n is string => typeof n === 'string' && n.trim() !== '')
+    .slice(0, MAX_NOTES)
+    .map((n) => n.trim().slice(0, MAX_NOTE_CHARS));
 
 interface BuildContext {
   target: BuildTarget;
   request: string;
+  skill: string;
   system: string;
   history: string[];
   files: FileContent[];
@@ -33,12 +42,13 @@ export class BuildService {
     this.traces = traces;
   }
 
-  async run(target: BuildTarget, request: string, emit: (e: BuildEvent) => void): Promise<void> {
+  async run(target: BuildTarget, request: string, emit: (e: BuildEvent) => void, skill: string = DEFAULT_SKILL): Promise<void> {
     const context: BuildContext = {
       target,
       request,
       emit,
-      system: await this.prompts.system(),
+      skill,
+      system: await this.prompts.system(skill),
       ...(target.kind === 'existing' ? await this.existingContext(target.dir, emit) : { history: [], files: [] }),
     };
     try {
@@ -81,7 +91,17 @@ export class BuildService {
       const changed = await this.projects.apply(dir, result);
       if (!changed.length) throw new ApplyError('the answer contained no file changes.');
       const costUsd = this.traces.cost(total);
-      const version = await this.projects.commit(dir, result.summary, ctx.request);
+      const stats = {
+        skill: ctx.skill,
+        model: this.llm.model,
+        contextFiles: ctx.files.length,
+        changed,
+        ms: total.ms,
+        outputTokens: total.outputTokens + total.thoughtTokens,
+        costUsd,
+        attempts: attempt,
+      };
+      const version = await this.projects.commit(dir, result.summary, ctx.request, 'build', stats, cleanNotes(result.notes));
       if (!version) throw new LlmError('The model returned files identical to the current ones. Nothing changed.');
       await this.trace(ctx, attempt, usage, 'success');
       ctx.emit({ type: 'done', dir, version, changed, usage: total, costUsd, attempts: attempt });

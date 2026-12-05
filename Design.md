@@ -48,7 +48,7 @@ Our own content-addressed store, the same idea as git's object model, with no gi
 |---|---|---|
 | `blob` | raw file bytes | `sha256("blob\0" + bytes)` |
 | `tree` | sorted `[[path, blobId], …]` as JSON | `sha256("tree\0" + json)` |
-| `version` | `{ tree, parent, n, kind, summary, prompt, createdAt }` | `sha256("version\0" + json)` |
+| `version` | `{ tree, parent, n, kind, summary, prompt, stats?, createdAt }` (`stats` on builds: model, files read, files changed, time, tokens, cost, attempts) | `sha256("version\0" + json)` |
 
 `kind` is `build` (AI), `manual` (hand edit) or `restore`.
 

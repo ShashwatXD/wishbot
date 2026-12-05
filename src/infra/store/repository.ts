@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { META_DIR, type VersionKind } from '../../domain/types.ts';
+import { META_DIR, type BuildStats, type VersionKind } from '../../domain/types.ts';
 import { writeFiles } from '../workspace.ts';
 import { exists, writeAtomic } from './atomic.ts';
 import { ObjectStore } from './object-store.ts';
@@ -17,6 +17,8 @@ export interface VersionRecord {
   kind: VersionKind;
   summary: string;
   prompt: string;
+  stats?: BuildStats;
+  notes?: string[];
   createdAt: string;
 }
 
@@ -25,7 +27,7 @@ export interface StoredVersion {
   record: VersionRecord;
 }
 
-export type VersionMeta = Pick<VersionRecord, 'kind' | 'summary' | 'prompt'>;
+export type VersionMeta = Pick<VersionRecord, 'kind' | 'summary' | 'prompt' | 'stats' | 'notes'>;
 
 export class Repository {
   private readonly dir: string;
