@@ -32,7 +32,7 @@ export interface Actions {
   openProject: (dir: string) => void;
   newProject: () => void;
   viewVersion: (rev: string) => void;
-  restore: (v: Version) => void;
+  revert: (v: Version) => void;
   usePrompt: (text: string) => void;
   setTab: (tab: PanelTab) => void;
   setDevice: (device: Device) => void;

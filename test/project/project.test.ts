@@ -57,9 +57,19 @@ test('a project is one chat: a question stays chat-only, a build adds project/ap
   assert.equal(built.chat[2]?.versionId, built.app?.versions[0]?.id);
   assert.match(seen.at(-1) ?? '', /Earlier in this conversation[\s\S]*Where would owners go\?[\s\S]*answered/);
 
+  const reverted = await projects.revert(tracker, built.app!.versions[1]!.id);
+  assert.equal(reverted.app?.versions.length, 1);
+  assert.equal(reverted.app?.history.length, 2);
+  assert.deepEqual(reverted.chat.map((e) => e.kind), ['answer', 'build']);
+  const forward = await projects.revert(tracker, built.app!.versions[0]!.id);
+  assert.equal(forward.chat.length, built.chat.length);
+  await projects.revert(tracker, built.app!.versions[1]!.id);
+  await send(tracker, 'Why is it blue?');
+  assert.deepEqual((await projects.project(tracker)).chat.map((e) => e.kind), ['answer', 'build', 'answer']);
+
   const listed = (await projects.workspace(ws)).projects;
   assert.deepEqual(listed.map((p) => p.name).sort(), ['Fake page', 'What colour is an apple?']);
-  assert.equal(listed.find((p) => p.name === 'Fake page')?.app?.versions, 2);
+  assert.equal(listed.find((p) => p.name === 'Fake page')?.app?.versions, 1);
 });
 
 test('failures are kept in the chat, and paths must be real projects', async () => {

@@ -48,7 +48,7 @@ test('resolveDir rejects relative, home and the wishbot folder', () => {
   assert.equal(projects.resolveDir('~/apps/x'), path.join(os.homedir(), 'apps/x'));
 });
 
-test('create, edit, list versions, restore (append-only)', async () => {
+test('revert moves back without a new version and keeps later versions', async () => {
   const dir = await tmpProject();
   await projects.apply(dir, {
     files: [
@@ -64,16 +64,36 @@ test('create, edit, list versions, restore (append-only)', async () => {
   const v2 = await projects.commit(dir, 'rename', 'call it two');
   assert.equal(v2?.n, 2);
 
-  const v3 = await projects.restore(dir, v1!.id);
-  assert.equal(v3?.n, 3);
-  assert.equal(v3?.summary, 'restore v1');
+  const versions = await projects.versions(dir);
+  assert.deepEqual(versions.map((v) => v.n), [2, 1]);
+  assert.equal(versions[0]!.prompt, 'call it two');
+  assert.match((await projects.readFile(dir, v2!.id, 'index.html'))!.toString(), /Two/);
+
+  const reverted = await projects.revert(dir, v1!.id);
+  assert.equal(reverted.n, 1);
   assert.match(await fs.readFile(path.join(dir, 'index.html'), 'utf8'), /One/);
   assert.equal(await fs.readFile(path.join(dir, 'app.py'), 'utf8'), 'print(1)\n');
+  assert.deepEqual((await projects.versions(dir)).map((v) => v.n), [1]);
+  assert.deepEqual((await projects.state(dir)).history.map((v) => v.n), [2, 1]);
+  assert.equal(await projects.commitManualEdits(dir), null);
 
-  const versions = await projects.versions(dir);
-  assert.deepEqual(versions.map((v) => v.n), [3, 2, 1]);
-  assert.equal(versions[1]!.prompt, 'call it two');
-  assert.match((await projects.readFile(dir, v2!.id, 'index.html'))!.toString(), /Two/);
+  await projects.revert(dir, v2!.id);
+  assert.match(await fs.readFile(path.join(dir, 'index.html'), 'utf8'), /Two/);
+  await projects.revert(dir, v1!.id);
+  await projects.apply(dir, { edits: [{ path: 'index.html', find: '<h1>One</h1>', replace: '<h1>Three</h1>' }] });
+  assert.equal((await projects.commit(dir, 'again', 'call it three'))?.n, 3);
+  assert.deepEqual((await projects.state(dir)).history.map((v) => v.n), [3, 2, 1]);
+});
+
+test('revert keeps later versions in apps made before the version index', async () => {
+  const dir = await tmpProject();
+  await projects.apply(dir, { files: [{ path: 'index.html', content: page('<h1>A</h1>') }] });
+  const v1 = await projects.commit(dir, 'a', 'a');
+  await projects.apply(dir, { files: [{ path: 'index.html', content: page('<h1>B</h1>') }] });
+  await projects.commit(dir, 'b', 'b');
+  await fs.rm(path.join(dir, '.wishbot', 'versions'));
+  await projects.revert(dir, v1!.id);
+  assert.deepEqual((await projects.state(dir)).history.map((v) => v.n), [2, 1]);
 });
 
 test('invalid changes write nothing', async () => {

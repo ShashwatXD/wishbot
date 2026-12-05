@@ -52,8 +52,9 @@ Below 1100px the panel moves under the chat.
 | Nav row | `.nav-item` (+ `.active`), `.nav-meta` | Workspace, an app, a version; meta is right-aligned (`v3`) |
 | App peek | `.peek`, `.peek-frame`, `.peek-meta` | Hovering or focusing an app for 300ms: a `--peek-width` card beside the sidebar with a live thumbnail of its latest files (a sandboxed iframe at 1280×800, scaled to 25%), its name, version and "updated 5 minutes ago". Shimmers until the thumbnail loads |
 | User message | `.bubble` | What the user asked |
-| Reply | `.reply`, `.reply-text`, `.byline` + `.avatar` | Wishbot's summary, with version, time and View / Restore |
-| System line | `.system` | Hand edits and restores |
+| Reply | `.reply`, `.reply-text`, `.byline` + `.avatar` | Wishbot's summary, with version, time and View |
+| System line | `.system` | Hand edits |
+| History menu | `.history-button`, `.history-menu`, `.history-row`, `.history-confirm` | Clock in the chat header; every version (current marked), View and Revert; nothing is deleted |
 | Run line | `.run` (`<details>`, `.ok` · `.run` · `.bad`), `.run-mark`, `.run-label` (`.shimmer` while working), `.run-meta`, `.steps`, `.step` | One per generation, always collapsed; tap to see the steps |
 | Status chip | `.chip` (`ok` · `warn` · `bad` · `run`) | Trace result |
 | Composer | `.composer-box`, `.target-chip`, `.send` | The prompt; the chip shows which app it changes |
@@ -72,7 +73,7 @@ While working the label reads **Thinking…** (nothing streamed yet), then **Bui
 | Read the app | New app, or "sent the current files as context" | files sent |
 | Generated the change | model · seconds (live: streaming) | output tokens (live: characters) |
 | Applied it | files changed; notes a retry | files changed |
-| Saved as vN | Restore it any time | cost in $ |
+| Saved as vN | Revert to it from the history menu | cost in $ |
 
 The numbers come from `stats` stored on each build version, so old turns show the same card after a reload.
 

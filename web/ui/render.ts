@@ -1,6 +1,7 @@
 import { renderLog } from '../chat/log.js';
 import { renderSkills } from '../composer/skills.js';
 import { renderPanel } from '../preview/panel.js';
+import { renderHistory } from '../history/history.js';
 import { renderSidebar } from '../sidebar/sidebar.js';
 import { dom } from './dom.js';
 import { icon } from './icons.js';
@@ -31,6 +32,7 @@ export function render(state: ViewState, actions: Actions): void {
   dom.target.replaceChildren(icon(state.app ? 'app' : 'folder', 13), state.project?.name ?? 'New project');
   dom.target.hidden = !state.workspace;
   renderSidebar(state, actions);
+  renderHistory(state, actions);
   renderLog(state, actions);
   renderSkills(state, actions);
   renderPanel(state, actions);

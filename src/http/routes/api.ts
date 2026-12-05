@@ -57,12 +57,10 @@ export function createApiRoutes({ apps, projects, traces, lock, picker, editor, 
     '/api/pick-folder': async () => ({ dir: await picker.pick() }),
     '/api/workspace': async (body) => projects.workspace(await apps.resolveWorkspace(body.dir)),
     '/api/project': async (body) => projects.project(await projects.resolveProject(body.dir)),
-    '/api/restore': (body) =>
-      lock.run(async () => {
-        const dir = apps.resolveDir(body.dir);
-        await apps.restore(dir, String(body.id ?? ''));
-        return apps.state(dir);
-      }),
+    '/api/revert': async (body) => {
+      const dir = await projects.resolveProject(body.project);
+      return lock.run(() => projects.revert(dir, String(body.id ?? '')));
+    },
     '/api/open-editor': async (body) => {
       const dir = apps.resolveDir(body.dir);
       await editor.open(dir, await apps.filePath(dir, typeof body.file === 'string' ? body.file : DEFAULT_FILE));

@@ -35,6 +35,7 @@ export interface AppState {
   dir: string;
   name: string;
   versions: Version[];
+  history: Version[];
   files: string[];
 }
 
@@ -66,6 +67,7 @@ export interface ChatEntry {
   text: string;
   skill: string;
   versionId?: string;
+  base?: string;
 }
 
 export interface ProjectState {
@@ -133,7 +135,7 @@ export const removeKey = () => post<SettingsSnapshot>('/api/settings/key/remove'
 export const getSkills = () => post<Skill[]>('/api/skills', {});
 export const getTraces = () => post<TraceOverview>('/api/traces', {});
 export const openInEditor = (dir: string, file: string) => post<{ ok: true }>('/api/open-editor', { dir, file });
-export const restoreVersion = (dir: string, id: string) => post<AppState>('/api/restore', { dir, id });
+export const revertTo = (project: string, id: string) => post<ProjectState>('/api/revert', { project, id });
 
 export async function generate(target: BuildTarget, prompt: string, skill: string, onEvent: (e: BuildEvent) => void): Promise<void> {
   const res = await fetch('/api/generate', {

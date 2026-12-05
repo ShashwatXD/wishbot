@@ -7,6 +7,7 @@ import {
   DEFAULT_SKILL,
   type BuildEvent,
   type BuildTarget,
+  type AppState,
   type ChatEntry,
   type ChatTarget,
   type ProjectState,
@@ -26,6 +27,17 @@ const LABEL: Record<ChatEntry['kind'], string> = { build: 'changed the app', ans
 
 const short = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
+
+function onBranch(chat: ChatEntry[], app: AppState | null): ChatEntry[] {
+  if (!app) return chat;
+  const branch = new Set(app.versions.map((v) => v.id));
+  const headDate = app.versions[0]?.date ?? '';
+  return chat.filter((e) => {
+    if (e.versionId) return branch.has(e.versionId);
+    if (e.base !== undefined) return e.base === '' || branch.has(e.base);
+    return e.at <= headDate;
+  });
+}
 
 function history(chat: ChatEntry[]): string[] {
   return chat.slice(-HISTORY_TURNS).map((e) => `User: ${short(e.prompt, HISTORY_TEXT_CHARS)}\nYou (${LABEL[e.kind]}): ${short(e.text, HISTORY_TEXT_CHARS)}`);
@@ -66,7 +78,7 @@ export class ProjectService {
     const meta = await this.meta(dir);
     const appDir = path.join(dir, APP_DIR);
     const app = (await this.apps.isApp(appDir)) ? { ...(await this.apps.state(appDir)), name: meta.name } : null;
-    return { dir, name: meta.name, chat: await readChat(dir), app };
+    return { dir, name: meta.name, chat: onBranch(await readChat(dir), app), app };
   }
 
   async start(target: ChatTarget, prompt: string, emit: (e: BuildEvent) => void, skill?: string): Promise<void> {
@@ -78,10 +90,11 @@ export class ProjectService {
 
   async send(dir: string, prompt: string, emit: (e: BuildEvent) => void, skill: string = DEFAULT_SKILL): Promise<void> {
     const meta = await this.meta(dir);
-    const chat = await readChat(dir);
     const appDir = path.join(dir, APP_DIR);
-    const target: BuildTarget = (await this.apps.isApp(appDir)) ? { kind: 'existing', dir: appDir } : { kind: 'new', dir: appDir };
-    const base = { id: randomUUID(), at: new Date().toISOString(), prompt, skill };
+    const app = (await this.apps.isApp(appDir)) ? await this.apps.state(appDir) : null;
+    const chat = onBranch(await readChat(dir), app);
+    const target: BuildTarget = app ? { kind: 'existing', dir: appDir } : { kind: 'new', dir: appDir };
+    const base = { id: randomUUID(), at: new Date().toISOString(), prompt, skill, base: app?.versions[0]?.id ?? '' };
     const out: { entry?: ChatEntry; name?: string } = {};
     const relay = (e: BuildEvent) => {
       if (e.type === 'done') {
@@ -99,6 +112,11 @@ export class ProjectService {
     }
     if (out.entry) await appendChat(dir, out.entry);
     if (out.name) await writeMeta(dir, { ...meta, name: out.name });
+  }
+
+  async revert(dir: string, versionId: string): Promise<ProjectState> {
+    await this.apps.revert(path.join(dir, APP_DIR), versionId);
+    return this.project(dir);
   }
 
   private async meta(dir: string): Promise<ProjectMeta> {

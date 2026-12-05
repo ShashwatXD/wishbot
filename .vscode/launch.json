@@ -12,16 +12,6 @@
       "skipFiles": ["<node_internals>/**"]
     },
     {
-      "name": "Wishbot (fake LLM)",
-      "type": "node",
-      "request": "launch",
-      "program": "${workspaceFolder}/src/main.ts",
-      "env": { "WISHBOT_FAKE_LLM": "1" },
-      "preLaunchTask": "build:web",
-      "console": "integratedTerminal",
-      "skipFiles": ["<node_internals>/**"]
-    },
-    {
       "name": "Tests",
       "type": "node",
       "request": "launch",

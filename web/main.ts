@@ -5,7 +5,7 @@ import {
   loadWorkspace,
   openInEditor,
   pickFolder,
-  restoreVersion,
+  revertTo,
   WORKING_REV,
   type BuildEvent,
   type BuildTarget,
@@ -14,6 +14,7 @@ import {
 } from './api/client.js';
 import { renderLive } from './chat/log.js';
 import { DEFAULT_SKILL, mountSkills, saveSkill, savedSkill } from './composer/skills.js';
+import { mountHistory } from './history/history.js';
 import { mountPanel, renderPanel } from './preview/panel.js';
 import { mountResizer } from './preview/resizer.js';
 import { dom, setStatus } from './ui/dom.js';
@@ -70,7 +71,7 @@ const actions: Actions = {
     state.viewing = rev;
     render(state, actions);
   },
-  restore: (v) => void guarded(() => restore(v)),
+  revert: (v) => void guarded(() => revert(v)),
   setTab: (tab) => {
     state.tab = tab;
     renderPanel(state, actions);
@@ -146,20 +147,18 @@ function showProject(project: ProjectState | null): void {
   render(state, actions);
 }
 
-async function restore(v: Version): Promise<void> {
-  if (!state.app || !state.project) return;
+async function revert(v: Version): Promise<void> {
+  if (!state.project) return;
   state.restoring = v.id;
   render(state, actions);
   try {
-    const [app] = await Promise.all([restoreVersion(state.app.dir, v.id), sleep(RESTORE_MIN_MS)]);
-    state.app = { ...app, name: state.project.name };
-    state.project = { ...state.project, app: state.app };
-    state.viewing = WORKING_REV;
+    const [project] = await Promise.all([revertTo(state.project.dir, v.id), sleep(RESTORE_MIN_MS)]);
+    showProject(project);
+    state.workspace = await loadWorkspace(state.workspace!.dir);
   } finally {
     state.restoring = null;
     render(state, actions);
   }
-  setStatus(`Restored v${v.n} as v${state.app.versions[0]!.n}.`);
 }
 
 async function openEditor(): Promise<void> {
@@ -228,6 +227,7 @@ mountIcons();
 mountPanel(actions, () => void openEditor());
 mountResizer();
 mountSkills();
+mountHistory();
 render(state, actions);
 void getSkills()
   .then((skills) => {

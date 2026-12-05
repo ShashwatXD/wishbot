@@ -69,7 +69,7 @@ export function versionCard(v: Version, stats: BuildStats): HTMLDetailsElement {
         unit: 'changed',
         state: 'done',
       },
-      { title: `Saved as v${v.n}`, detail: 'Restore it any time', count: `$${stats.costUsd.toFixed(4)}`, unit: 'cost', state: 'done' },
+      { title: `Saved as v${v.n}`, detail: 'Revert to it from the history menu', count: `$${stats.costUsd.toFixed(4)}`, unit: 'cost', state: 'done' },
     ],
   });
 }

@@ -79,7 +79,7 @@ export function renderPanel(state: ViewState, actions: Actions): void {
     loaded.preview = loaded.code = '';
     return;
   }
-  const old = project.versions.find((v) => v.id === state.viewing);
+  const old = project.history.find((v) => v.id === state.viewing);
   dom.previewLabel.textContent = old ? `v${old.n} · older version` : `v${project.versions[0]!.n} · current`;
   renderPreview(project, state);
   if (state.tab === 'code') void renderCode(project, state);

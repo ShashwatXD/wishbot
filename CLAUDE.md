@@ -5,32 +5,20 @@ A user describes an internal tool in plain English. An LLM writes the app's file
 > **Status: MVP built.** This file holds the brief, the rules and how to work on the code. The design lives in `Design.md`. Do not invent architecture beyond these files. Ask instead.
 
 ## Must-haves (in the brief, not optional)
+
 1. Generate a page from a plain-English request.
 2. Render it **safely**. The page must not be able to read the builder's data, cookies or other pages.
 3. Refine it by chat. Every change creates a **new version**.
-4. List a page's versions and restore an older one.
+4. List a page's versions and restore an older one (as built: revert, see Product rules).
 
 ## Rules from the brief (fixed)
+
 - **Time:** 4–6 h total, handed in within 48 h. Cut scope before polishing.
 - **Stack / LLM:** anything. Free tiers are fine. No need to deploy.
 - **Safe rendering** (must-have #2): use a sandboxed iframe with an opaque origin and a strict CSP. **Never** put `allow-same-origin` together with `allow-scripts`.
 
-## Stakeholder asks (from the PDF's table; they conflict, so not all will be built)
-| Who | Ask |
-|---|---|
-| Sales | Send a calculator link to a customer with no sign-in |
-| Operations | Trackers contain patient names (PII) |
-| Engineering | Pages must never call internal APIs or steal sessions |
-| Founder | Pages remember inputs between visits and across the team |
-| Operations | Fix a number on the page without asking the AI |
-| Founder | Pages pull live numbers from our database |
-| Finance | LLM spend under $50/month for 20 people |
-| Everyone | Feels fast: no one waits more than 30 s for a page |
-| Founder | Ship it by tomorrow |
-
-Record each one as build / defer / reject, with one line of reasoning, in `README.md`.
-
 ## Working rules
+
 - Keep the git history real: small commits, no squashing, no rewriting.
 - **Hand-in:** copy every coding-agent session, unedited, into `sessions/`. For Claude Code these are the `.jsonl` files under `~/.claude/projects/`. Strip API keys and passwords, and change nothing else.
 - Secrets go in `.env` only, which is gitignored. Never commit keys.
@@ -38,9 +26,10 @@ Record each one as build / defer / reject, with one line of reasoning, in `READM
 - Before adding a feature, check it against the must-haves and constraints above.
 
 ## Product rules (decided by the user)
+
 - **LLM:** Gemini **Flash-Lite** (`gemini-3.5-flash-lite`, cheap), always called with a **response schema** (structured JSON output). The schema is in `Design.md` §2.
 - **The user picks a workspace folder** with the native OS dialog (**Choose folder…** opens macOS `osascript` / Windows `FolderBrowserDialog` / Linux `zenity`). Inside it: **workspace → projects; one project = one chat = at most one app.** A project is `<workspace>/<slug>/` with `project.json` (name, created) and `chat.jsonl` (every message and reply, answers and failures included); if it builds something, the app lives in `<project>/app/`. **+ New project just opens a blank chat:** the first message creates the project (no naming step; slug and name from the message), and the project takes the app's title on its first build. Want another app? Start a new project. Layout: `Design.md` §1.
-- **Versions = our own content-addressed store** in `<app>/.wishbot/` (SHA-256 objects: blob → tree → version, `HEAD` ref). No git. Every build, manual edit or restore is one version; committing unchanged files creates nothing (idempotent); restore adds a new version and never rewrites history. Design: `Design.md` → Versioning. Never let the model or a preview read/write `.wishbot/`.
+- **Versions = our own content-addressed store** in `<app>/.wishbot/` (SHA-256 objects: blob → tree → version, `HEAD` ref). No git. Every build or manual edit is one version; committing unchanged files creates nothing (idempotent). **Revert (decided by the user) goes back exactly:** it moves `HEAD` to the chosen version and rewrites the files, and creates no new version. **Nothing is deleted:** every version stays in the history (index file `.wishbot/versions`), so you can revert forward again; chat turns sent from versions not on the current line are hidden, not removed (each turn stores its `base` version). The next build after a revert gets the next free number. Versions are shown in the **clock (history) menu** in the chat header, not in the sidebar. Design: `Design.md` → Versioning. Never let the model or a preview read/write `.wishbot/`.
 - **Any language.** Wishbot can write any files. *What* it writes is decided by the system prompt in `prompts/system.md` (default: one self-contained `index.html`). Only `index.html` is previewed in the browser; other files are written and versioned but not run.
 - **The prompt is a file, not code.** `prompts/system.md` is re-read on every call, so edits apply without a restart.
 - **Assistants are skills, not personas:** Builder (default), Sales, Founder, Engineer. Each is a prompt file in `prompts/skills/*.md` appended to the system prompt. One call, no handoff. They may return up to 3 `notes`; the skill and notes are stored on the version.
@@ -54,6 +43,7 @@ Record each one as build / defer / reject, with one line of reasoning, in `READM
 - **Only touch the chosen folder.** Resolve paths and refuse anything outside it (no `..`, no symlinks out).
 
 ## Code
+
 - **TypeScript, no runtime dependencies.** Node ≥ 23.6 runs `.ts` directly (type stripping), so use only erasable syntax: no `enum`, `namespace` or constructor parameter properties; import local files with the `.ts` extension; use `import type` for types.
 - **Layers** (each only imports from layers below it):
   ```
@@ -68,12 +58,13 @@ Record each one as build / defer / reject, with one line of reasoning, in `READM
   ```
 - Dependencies are passed in through constructors (`new BuildService(llm, projects, prompts)`); `main.ts` is the only place that wires them together.
 - **No unnecessary comments.** Clear names over comments; only comment a non-obvious *why*.
-- **`const` by default**, and named constants instead of magic numbers/strings. Use `let` only for genuine accumulators or UI state.
+- `const` **by default**, and named constants instead of magic numbers/strings. Use `let` only for genuine accumulators or UI state.
 - **No file and no folder over 300 lines** (a folder = the sum of its own files). Split it before it grows past that. `npm run check:size` enforces it.
-- Run **`npm run check`** (typecheck + tests + size) before every commit. VS Code: `.vscode/` has run configs (Gemini, fake LLM, Tests) and tasks.
+- Run `npm run check` (typecheck + tests + size) before every commit. VS Code: `.vscode/` has run configs (Gemini, fake LLM, Tests) and tasks.
 - Commands: `npm start` · `npm run start:fake` (no API key needed) · `npm test` · `npm run typecheck` · `npm run check:size` · `npm run check` (all three).
 - **Security invariants (do not weaken):** generated files are served only under `/p/…` with the `PREVIEW_CSP` (`sandbox` + `connect-src 'none'`); the iframe never gets `allow-same-origin`; `/api` POSTs require `Origin` = the builder and a known `Host`; every model-supplied path goes through `safeRelPath` and the realpath check.
 
 ## Design
+
 - [`DESIGN-SYSTEM.md`](DESIGN-SYSTEM.md): how the builder UI looks (dark agent workspace). Single source of truth for UI; values live only in `public/css/tokens.css`.
 - [`Design.md`](Design.md): system design and flows. Read it before writing code. Where it conflicts with this file, `Design.md` wins.

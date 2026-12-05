@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/components/chat.css">
   <link rel="stylesheet" href="/css/components/panel.css">
+  <link rel="stylesheet" href="/css/components/history.css">
   <link rel="stylesheet" href="/css/motion.css">
   <script type="module" src="/js/main.js"></script>
 </head>
@@ -28,14 +29,17 @@
       <div class="nav-label">Projects<button id="new-project" type="button" class="icon-button small" aria-label="New project" title="New project (new chat)"></button></div>
       <ul id="projects" class="nav-list"></ul>
     </div>
-    <div id="versions-section" class="nav-group grow" hidden>
-      <div class="nav-label">Versions</div>
-      <ol id="versions" class="nav-list"></ol>
-    </div>
   </nav>
 
   <main class="chat">
-    <header class="chat-head"><span id="chat-title">Wishbot</span></header>
+    <header class="chat-head">
+      <span id="chat-title">Wishbot</span>
+      <button id="history-button" type="button" class="icon-button history-button" popovertarget="history-menu" aria-label="Version history" title="Version history" hidden></button>
+    </header>
+    <div id="history-menu" class="menu history-menu" popover>
+      <div class="history-head"><span>Version history</span><span class="history-hint">Click a version to preview it</span></div>
+      <ol id="history-list" class="history-list"></ol>
+    </div>
     <div id="log" class="log"></div>
     <form id="prompt-form" class="composer">
       <div class="composer-shell">

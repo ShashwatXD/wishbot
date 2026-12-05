@@ -62,6 +62,7 @@ export interface AppState {
   dir: string;
   name: string;
   versions: Version[];
+  history: Version[];
   files: string[];
 }
 
@@ -95,6 +96,7 @@ export interface ChatEntry {
   text: string;
   skill: string;
   versionId?: string;
+  base?: string;
 }
 
 export interface ProjectState {

@@ -64,7 +64,8 @@ export class AppService {
   }
 
   async state(dir: string): Promise<AppState> {
-    return { dir, name: path.basename(dir), versions: await this.versions(dir), files: await this.listFiles(dir) };
+    const repo = new Repository(dir);
+    return { dir, name: path.basename(dir), versions: (await repo.log()).map(toVersion), history: (await repo.all()).map(toVersion), files: await this.listFiles(dir) };
   }
 
   async versions(dir: string): Promise<Version[]> {
@@ -121,11 +122,11 @@ export class AppService {
     return (await new Repository(dir).isDirty()) ? this.commit(dir, 'manual edit', '', 'manual') : null;
   }
 
-  async restore(dir: string, id: string): Promise<Version | null> {
+  async revert(dir: string, id: string): Promise<Version> {
     const target = await this.findVersion(dir, id);
     await this.commitManualEdits(dir);
-    await new Repository(dir).checkout(target.id);
-    return this.commit(dir, `restore v${target.n}`, '', 'restore');
+    await new Repository(dir).reset(target.id);
+    return target;
   }
 
   async filePath(dir: string, rel: string): Promise<string> {
@@ -142,7 +143,7 @@ export class AppService {
 
   private async findVersion(dir: string, id: string): Promise<Version> {
     if (!OBJECT_ID_RE.test(id)) throw new UserError('Bad version id.');
-    const version = (await this.versions(dir)).find((v) => v.id === id);
+    const version = (await new Repository(dir).all()).map(toVersion).find((v) => v.id === id);
     if (!version) throw new UserError('That version does not exist.');
     return version;
   }

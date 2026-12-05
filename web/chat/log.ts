@@ -28,12 +28,9 @@ function notes(v: Version, name: string): HTMLElement | null {
 }
 
 function versionActions(v: Version, isLatest: boolean, state: ViewState, actions: Actions): HTMLSpanElement {
-  if (state.restoring === v.id) return element('span', 'actions', element('span', 'tag loading', element('span', 'spinner'), 'Restoring…'));
   const rev = isLatest ? WORKING_REV : v.id;
   const view = state.viewing === rev ? element('span', 'tag', 'Previewing') : textButton('View', () => actions.viewVersion(rev));
-  const box = element('span', 'actions', view);
-  if (!isLatest) box.append(textButton('Restore', () => actions.restore(v)));
-  return box;
+  return element('span', 'actions', view);
 }
 
 function turn(v: Version, isLatest: boolean, state: ViewState, actions: Actions): Node[] {

@@ -17,11 +17,17 @@ const appLabel = (dir: string) => path.basename(path.basename(dir) === APP_DIR ?
 const isAnswer = (r: LlmResult) => r.mode === 'answer' || (!r.files?.length && !r.edits?.length);
 const MAX_NOTE_CHARS = 300;
 
+const SETTINGS_JARGON =
+  /(?:\b(?:[Tt]he |[Yy]our )?SETTINGS(?: (?:block|object|section|constant))?\b|\b(?:[Tt]he|[Yy]our) settings(?: (?:block|object|section))?\b(?! page))(?:,? (?:located )?at the top(?: of the (?:code|script|file))?)?/g;
+const PLAIN_SETTINGS = 'the values at the top of the code';
+
+export const plain = (text: string): string => text.replace(SETTINGS_JARGON, PLAIN_SETTINGS);
+
 const cleanNotes = (notes: unknown): string[] =>
   (Array.isArray(notes) ? notes : [])
     .filter((n): n is string => typeof n === 'string' && n.trim() !== '')
     .slice(0, MAX_NOTES)
-    .map((n) => n.trim().slice(0, MAX_NOTE_CHARS));
+    .map((n) => plain(n.trim().slice(0, MAX_NOTE_CHARS)));
 
 interface BuildContext {
   target: BuildTarget;
@@ -98,7 +104,7 @@ export class BuildService {
 
     if (isAnswer(result)) {
       await this.trace(ctx, attempt, usage, 'success');
-      ctx.emit({ type: 'answer', message: result.summary, skill: ctx.skill, usage: total, costUsd: this.traces.cost(total) });
+      ctx.emit({ type: 'answer', message: plain(result.summary), skill: ctx.skill, usage: total, costUsd: this.traces.cost(total) });
       return;
     }
     try {
@@ -117,7 +123,7 @@ export class BuildService {
         costUsd,
         attempts: attempt,
       };
-      const version = await this.projects.commit(dir, result.summary, ctx.request, 'build', stats, cleanNotes(result.notes));
+      const version = await this.projects.commit(dir, plain(result.summary), ctx.request, 'build', stats, cleanNotes(result.notes));
       if (!version) throw new LlmError('The model returned files identical to the current ones. Nothing changed.');
       await this.trace(ctx, attempt, usage, 'success');
       ctx.emit({ type: 'done', dir, ...(result.title && { title: result.title }), version, changed, usage: total, costUsd, attempts: attempt });
