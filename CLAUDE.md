@@ -67,4 +67,3 @@ A user describes an internal tool in plain English. An LLM writes the app's file
 ## Design
 
 - [`DESIGN-SYSTEM.md`](DESIGN-SYSTEM.md): how the builder UI looks (dark agent workspace). Single source of truth for UI; values live only in `public/css/tokens.css`.
-- [`Design.md`](Design.md): system design and flows. Read it before writing code. Where it conflicts with this file, `Design.md` wins.
