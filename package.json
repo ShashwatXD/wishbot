@@ -1,0 +1,23 @@
+{
+  "name": "wishbot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Mini app builder: describe a tool in plain English, Wishbot writes it into a folder you pick.",
+  "scripts": {
+    "build:web": "tsc -p tsconfig.web.json",
+    "start": "npm run build:web && node --env-file-if-exists=.env src/main.ts",
+    "start:fake": "npm run build:web && WISHBOT_FAKE_LLM=1 node --env-file-if-exists=.env src/main.ts",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.web.json --noEmit",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "check:size": "node scripts/check-size.ts",
+    "check": "npm run typecheck && npm test && npm run check:size"
+  },
+  "engines": {
+    "node": ">=23.6"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}

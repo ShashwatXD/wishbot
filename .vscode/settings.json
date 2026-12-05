@@ -1,0 +1,5 @@
+{
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "files.exclude": { "public/js": true },
+  "search.exclude": { "node_modules": true, "public/js": true }
+}

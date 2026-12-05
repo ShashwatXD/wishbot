@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wishbot</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/js/main.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Wishbot</h1>
+    <button id="pick" type="button">Choose folder…</button>
+    <span id="workspace" class="muted">No folder chosen</span>
+  </header>
+  <main>
+    <aside>
+      <section id="apps-section" hidden>
+        <div class="section-head"><strong>Apps</strong><button id="new-app" type="button" class="link">+ New app</button></div>
+        <ul id="apps"></ul>
+      </section>
+      <div id="project" class="muted">Choose a folder to keep your apps in.</div>
+      <ol id="versions"></ol>
+      <form id="prompt-form">
+        <textarea id="prompt" rows="4" disabled></textarea>
+        <div class="row">
+          <span id="status" class="muted"></span>
+          <button id="send" type="submit" disabled>Generate</button>
+        </div>
+      </form>
+    </aside>
+    <section class="preview">
+      <div class="preview-bar">
+        <span id="preview-label" class="muted">No preview yet</span>
+        <a id="open-tab" target="_blank" rel="noopener noreferrer" hidden>Open in new tab ↗</a>
+      </div>
+      <iframe id="frame" title="Generated app preview" sandbox="allow-scripts allow-forms allow-modals" referrerpolicy="no-referrer"></iframe>
+    </section>
+  </main>
+</body>
+</html>
